@@ -91,8 +91,16 @@ class RuleStackRun(StackRun):
 
 def aligned_tower_check(period, phase):
     """Check a settled, centered tower starting at the timed controller's retreat phase."""
-    run = StackRun(period, tray_phase=phase)
+    return centered_tower_check(StackRun(period, tray_phase=phase))
+
+
+def centered_tower_check(run, *, start_s=0.0):
+    """Test a prebuilt tower with the same tray motion and contact parameters."""
     model, data = run.model, run.data
+    if start_s:
+        data.time = start_s
+        data.qpos[run.slide_q], data.qvel[run.slide_v] = run.tray_reference()
+        mj.mj_forward(model, data)
     tray_speed = run.tray_velocity
     tray_shift = float(data.qpos[run.slide_q])
     qjoints = model.body_jntadr[run.blocks]
@@ -114,13 +122,13 @@ def aligned_tower_check(period, phase):
     data.qvel[run.slide_v] = tray_speed
     for v in velocities:
         data.qvel[v:v+6] = [0.0, tray_speed, 0.0, 0.0, 0.0, 0.0]
-    data.time = 0.0
+    data.time = start_s
     data.qacc_warmstart[:] = 0.0
     mj.mj_forward(model, data)
     initial_xy = data.xpos[run.blocks, :2] - data.xpos[run.tray, :2]
     initial_offset_mm = 1000 * float(np.max(np.linalg.norm(initial_xy, axis=1)))
     initial_tilt = float(np.degrees(np.arccos(np.clip(data.xmat[run.blocks, 8], -1, 1))).max())
-    cycles = [run.verify_cycle() for _ in range(2)]
+    cycles = [run.verify_cycle() for _ in range(2 if run.conveyor is None else 1)]
     return {
         "initial_max_offset_mm": initial_offset_mm,
         "initial_max_tilt_deg": initial_tilt,

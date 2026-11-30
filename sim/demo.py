@@ -96,15 +96,39 @@ def main():
     parser.add_argument("--scene-smoke", action="store_true")
     parser.add_argument("--render", action="store_true", help="Export an actual rollout MP4 and final frame")
     parser.add_argument("--period", type=float, default=2.0, help="Tray motion period in seconds")
+    parser.add_argument("--phase-deg", type=float, default=0.0, help="Initial tray phase in degrees")
+    parser.add_argument("--tracking", choices=("original", "constant", "calibrated", "inertia"), default="original")
+    parser.add_argument("--placement", choices=("fixed", "sticking", "slip"), default="fixed")
+    parser.add_argument("--preview-release", action="store_true", help="Evaluate a late release window")
     args = parser.parse_args()
     if not math.isfinite(args.period) or args.period < 0.5:
         parser.error("--period must be finite and at least 0.5 s")
+    if not math.isfinite(args.phase_deg):
+        parser.error("--phase-deg must be finite")
     args.output.mkdir(parents=True, exist_ok=True)
     if args.scene_smoke:
         scene_smoke(args.output)
         return
-    run = StackRun(args.period)
+    phase = math.radians(args.phase_deg)
+    if args.placement != "fixed":
+        from sim.slip_placement import SlipPlacementRun
+
+        run = SlipPlacementRun(args.period, tray_phase=phase, tracking=args.tracking,
+                               preview_release=args.preview_release, slip_preview=args.placement == "slip")
+    elif args.tracking == "original" and not args.preview_release:
+        run = StackRun(args.period, tray_phase=phase)
+    else:
+        from sim.tracking_stack import TrackingStackRun
+
+        run = TrackingStackRun(args.period, tray_phase=phase, tracking=args.tracking,
+                               preview_release=args.preview_release)
     result = render_rollout(run, args.output) if args.render else run.run()
+    if args.tracking != "original" or args.preview_release:
+        result["tracking"] = args.tracking
+        result["release_plan"] = run.release_plan
+    if args.placement != "fixed":
+        result["placement"] = args.placement
+        result["placement_plans"] = run.placement_plans
     (args.output / "summary.json").write_text(
         json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )

@@ -1,69 +1,57 @@
 # SteadyPlace
 
-机器人动力学与控制课程项目。Franka Panda 从固定料台逐个抓取四个 50 mm 方块，在单轴往复托盘上叠成四层。机械臂撤开后，整塔需在一个完整的托盘周期内保持承托和层序。
+Franka Panda 从固定料台抓取四个边长 50 mm 的方块，在变速往复输送的托盘上逐层叠放。机械臂撤手后，四层积木须在一个完整的输送周期内保持层序与承托。[稳定叠放演示](results/stack_demo/demo.mp4) · [同一基线加快输送后的倾倒演示](results/stack_demo/fast/demo.mp4)
 
-## 任务演示
+主方案根据托盘相位，在每层的载物运输和空载撤离之间调配最多 0.32 s，使开爪接近换向点。六维控制器跟踪夹爪的位置和姿态，并根据实际抓持偏差和支撑面高度修正落点。[相位调度](sim/arm_schedule.py) · [跟踪与落点控制](sim/cartesian_tracking.py) · [冻结参数](results/stack_target90/selection.json)
 
-[完整叠塔演示](results/stack_demo/demo.mp4) · [加快托盘后的倾倒演示](results/stack_demo/fast/demo.mp4)
+## 独立测试
 
-两个工况共用脚本式笛卡尔阻抗控制器。末端跟随托盘的位置与速度，按固定时序下降、松爪和撤离。方块质量为 85 g，方块和托盘的滑动摩擦参数分别为 0.46 和 0.48。托盘行程约 21 cm，改变周期会同时改变速度、加速度和放置时的运动相位。
+测试覆盖三个托盘周期、72 个新低摩擦相位，每相位施加第四层横向 ±1 mm 和时序 ±20 ms 的四种误差组合。所有方法均在 **20.92 s** 撤手。滑移统计包含倾倒试次，首触峰值统计实际发生接触的试次。
 
-| 托盘周期 | 参考加速度峰值 | 撤手后一周期 |
-| --- | ---: | --- |
-| 2.00 s | 1.04 m/s² | 四层稳定，全程无机械臂接触，最大相邻层水平偏移 6.3 mm |
-| 1.30 s | 2.45 m/s² | 四块均完成放置，撤手后整塔倾覆 |
+| 方法 | 低摩擦成塔 | 撤手后滑移 P90 | 第四块首触峰值中位数 |
+| --- | ---: | ---: | ---: |
+| 相位调度＋六维跟踪与落点修正 | **288/288（100%）** | **6.42 mm** | **1.15 N** |
+| 原两阶段 SAC，三个训练种子合计 | 711/864（82.3%） | 71.26 mm | 5.36 N |
+| 原强前馈 | 198/288（68.8%） | 182.93 mm | 5.17 N |
 
-逐层首触后 100 ms 的峰值力与法向冲量、末次撤手用时、层间错位及底块相对托盘的漂移均有记录。撤手后按法向接触力检查四个承托面，要求至少 99% 的仿真步四个承托面同时有效、积木维持层序且全程无机械臂接触。 [默认工况数据](results/stack_demo/summary.json) · [加快工况数据](results/stack_demo/fast/summary.json)
+已有跟踪与落点修正时，加入相位调度救回 59 次。已有相位调度时，加入跟踪与落点修正救回 45 次。两项配对收益都来自最快的 1.39 s 周期。相对原 SAC，主方案的开爪切向冲量中位数从 29.24 升至 39.09 mN·s。以上结果适用于已知周期和理想物块位姿观测的仿真。[实验总览](results/EXPERIMENT_SUMMARY.md) · [逐方法结果](results/stack_target90/RESULTS.md) · [逐次原始数据（JSON.GZ）](results/stack_target90/confirmation.json.gz)
 
-## 复现
+## 快速复现
 
-首次使用时在项目内配置 Conda 环境。
+从项目根目录配置 Python 3.11 环境。以下命令使用 CPU 版 PyTorch。
 
 ```bash
 conda create -y -p "$PWD/.conda/envs/carryplace" -c conda-forge python=3.11 pip
 conda activate "$PWD/.conda/envs/carryplace"
-export PYTHONNOUSERSITE=1
-python -m pip install -r requirements.txt
-python -m sim.demo --output runs/demo
-```
-
-录制视频需要 PATH 中带 `libx264` 的 FFmpeg。在 Linux 服务器上用 EGL 离屏渲染。
-
-```bash
-conda install -y -c conda-forge ffmpeg
-MUJOCO_GL=egl python -m sim.demo --render --output runs/demo
-MUJOCO_GL=egl python -m sim.demo --render --period 1.30 --output runs/demo-fast
-```
-
-托盘参考周期可设为 0.5 s 及以上。第二条录制命令在倒塔时仍会保存视频和数据，并以状态码 1 退出。
-
-## 基线试跑
-
-六种托盘周期各取四个起始相位。定时、瞬时承托裕度、落点校正加承托裕度三种策略共用底层阻抗。规则试跑使用无噪声仿真位姿和当前参考加速度。可行性对照用中心对齐、各层交替偏航 ±0.3° 的预堆塔，在定时撤手对应的相位检查两个往复周期。 [逐工况结果](results/stack_baselines/summary.json)
-
-预堆塔通过的 20 组中，三种策略分别成功 9、9 和 7 组。1.42 秒周期的四种相位均通过预堆检查，定时策略完成其中一组。
-
-```bash
-OPENBLAS_NUM_THREADS=1 python -m sim.evaluate_baselines --workers 8 --output runs/baselines
-```
-
-## 学习基线
-
-残差 SAC 与残差 TD3 共用原来的阻抗随动。它们在第四块开始下降前读入托盘状态和无噪声仿真位姿、速度，给出 XY 落点各 ±10 mm 的修正和至多一周期的下降前等待。训练按最终成塔、撤手后的承托与倾斜、第四块首触冲量及等待时间给分。
-
-训练从完整脚本生成的 60 个第四块下降前快照采样。测试另用 24 个托盘周期和起始相位均与训练分开的工况。两种算法各用种子 41 采样 768 次第四块放置，与定时和均匀随机残差配对比较。
-
-24 组中，定时与随机分别成塔 11、10 组，残差 SAC 和残差 TD3 分别成塔 15、12 组。1.42 秒周期的六组里，SAC 与定时均完成两组。 [逐工况动作与结果](results/stack_learning/summary.json)
-
-从项目根目录在已配置的环境中运行。评估结果写入 `runs/stack-learning/evaluate/summary.json`。
-
-```bash
+export PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements-rl.txt
+python -m pip install -r requirements.txt -r requirements-rl.txt
+python -m sim.replay_frozen
+```
+
+默认命令测最快周期的第一个低摩擦相位及四种末层误差，预期为 `primary: 4/4`。下列两条命令分别重放完整主方案和七种方案的配对实验。仓库提供种子 41、42、43 的冻结 SAC 权重，可直接评测。
+
+```bash
+python -m sim.replay_frozen --full --workers 8
+python -m sim.replay_frozen --full --compare --workers 8
+```
+
+结果写入 `runs/replay/` 下对应目录。`summary.json` 逐次记录成塔、滑移、首触峰值、切向冲量和用时，完整回放另写 `metrics.json`。可用 `--output` 指定其他目录。[评测协议](results/stack_target90/PROTOCOL.md) · [参考统计](results/stack_target90/comparison.json) · [原始数据校验值](results/stack_target90/audit.json)
+
+## 演示与基线
+
+- **基础物理演示**仅需 `requirements.txt`。运行 `python -m sim.demo --output runs/demo`。录制视频需安装带 `libx264` 的 FFmpeg，在 Linux 上可用 `MUJOCO_GL=egl python -m sim.demo --render --output runs/demo`。
+- **定时松爪与承托判据**可用 `python -m sim.evaluate_baselines --workers 8 --output runs/baselines` 重放。[首轮逐工况结果](results/stack_baselines/summary.json)
+- **SAC、TD3 与拟合 Q**包含末层残差和第三、四层两阶段决策。训练设置及种子见配置，受扰训练、提前修正与渐进卸载的消融另有记录。[初始 SAC/TD3 配置](configs/stack_learning) · [两阶段配置](configs/residual_experiments.json) · [SAC 消融](results/course_ablation/RESULTS.md)
+
+<details>
+<summary>从头运行首轮 SAC 和 TD3 基线</summary>
+
+```bash
 mkdir -p runs/stack-learning
 cp -r configs/stack_learning/. runs/stack-learning/
 (
-  export PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+  export PYTHONPATH="$PWD"
   cd runs/stack-learning || exit
   for stage in . sac td3 evaluate; do
     (cd "$stage" && python -m sim.learn_baselines) || exit
@@ -71,17 +59,18 @@ cp -r configs/stack_learning/. runs/stack-learning/
 )
 ```
 
-## TODO
+</details>
 
-- [x] 在同一组周期与起始相位下比较定时松爪和瞬时承托裕度规则。
-- [x] 在独立周期与相位上评估残差 SAC 和残差 TD3。
-- [ ] 预测各层的滑移与倾覆风险，联合选择落点和松爪时机。
-- [ ] 在不同起始相位、摩擦和加速度下配对比较成塔率、冲击与用时。
+## 待做实验
 
-## 引用
+- [ ] 保持行程和 20.92 s 节拍，在新相位上测量周期短于 1.39 s 时仍能达到 90% 成塔率的速度边界。
+- [ ] 加入视觉延迟和位姿误差，测量它们对落点修正、法向冲击和滑移的影响。
+- [ ] 在新控制器上重训两阶段 SAC，按相同节拍比较成塔率和开爪切向冲量。
 
-仿真使用 MuJoCo，Panda 模型取自 MuJoCo Menagerie 的固定版本，采用 Apache-2.0 许可。 [MuJoCo](https://mujoco.org/) · [Panda 模型](https://github.com/google-deepmind/mujoco_menagerie/tree/fb36886b3023db08c198264e1e9956ab202c3e3b/franka_emika_panda) · [许可证](assets/franka_emika_panda/LICENSE)
+## 引用与许可
 
-选题参考运动托盘运输和基于接触预测的控制。 [Keep it Upright](https://arxiv.org/abs/2305.17484) · [Approximating Global Contact-Implicit MPC via Sampling and Local Complementarity](https://arxiv.org/abs/2505.13350)
+仿真使用 MuJoCo，Franka Panda 模型来自 MuJoCo Menagerie 的固定版本，模型及网格采用 Apache-2.0 许可。[MuJoCo](https://mujoco.org/) · [Panda 模型与原始版本](https://github.com/google-deepmind/mujoco_menagerie/tree/fb36886b3023db08c198264e1e9956ab202c3e3b/franka_emika_panda) · [模型许可证](assets/franka_emika_panda/LICENSE)
 
-学习基线沿用接触装配中的残差学习思路，SAC 与 TD3 使用 Stable-Baselines3 实现。 [Residual Reinforcement Learning for Robot Control](https://arxiv.org/abs/1812.03201) · [Panda 装配中的残差 SAC](https://www.ias.informatik.tu-darmstadt.de/uploads/Team/JoaoCarvalho/Adapting_Object_Centric_Probabilistic_Movement_Primitives_with_Residual_Reinforcement_Learning.pdf) · [Soft Actor-Critic](https://proceedings.mlr.press/v80/haarnoja18b.html) · [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3)
+控制与任务设计参考操作空间控制、移动承托和接触预测。[Khatib 1987](https://khatib.stanford.edu/publications/pdfs/Khatib_1987_RA.pdf) · [Keep it Upright](https://arxiv.org/abs/2305.17484) · [Contact-Implicit MPC](https://arxiv.org/abs/2505.13350)
+
+学习基线采用 Stable-Baselines3 的 SAC 和 TD3，残差动作设计参考机器人残差强化学习与 Panda 接触装配。[Residual Reinforcement Learning for Robot Control](https://arxiv.org/abs/1812.03201) · [Panda 装配中的残差学习](https://www.ias.informatik.tu-darmstadt.de/uploads/Team/JoaoCarvalho/Adapting_Object_Centric_Probabilistic_Movement_Primitives_with_Residual_Reinforcement_Learning.pdf) · [Soft Actor-Critic](https://proceedings.mlr.press/v80/haarnoja18b.html) · [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3)

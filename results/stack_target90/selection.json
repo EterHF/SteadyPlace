@@ -1,0 +1,1098 @@
+{
+  "id": "pose-0-fixed",
+  "variant": {
+    "label": "pose-0-fixed",
+    "gains": [
+      7.0,
+      15.993260838846997
+    ],
+    "arms": [
+      {
+        "name": "fixed",
+        "actor": "ff"
+      }
+    ],
+    "inverse": {
+      "xy": 26,
+      "z": 18,
+      "rotation": 20,
+      "all_segments": true,
+      "handoff": {
+        "anchor": 0.0,
+        "preload_mm": 0.7
+      }
+    },
+    "schedule": {
+      "phase_deg": 0,
+      "limit_s": 0.32
+    }
+  },
+  "description": "\u6bcf\u5c42\u88c5\u8f7d\u8fd0\u8f93\u4e0e\u7a7a\u8f7d\u64a4\u79bb\u5171\u7528\u56fa\u5b9a\u65f6\u95f4\uff0c\u8c03\u5ea6\u5668\u5728\u76f8\u5dee 180\u00b0 \u7684\u4e24\u6bb5\u8f93\u9001\u76f8\u4f4d\u4e2d\u9009\u62e9\u6700\u8fd1\u7684 0\u00b0 \u76ee\u6807\u3002\u6bcf\u5c42\u7684\u8c03\u5ea6\u4e0a\u9650\u4e3a \u00b10.32 s\u3002\u516d\u7ef4\u9006\u52a8\u529b\u5b66\u8ddf\u8e2a\u5939\u722a\u4f4d\u59ff\uff0c\u5e76\u5728\u89e6\u53f0\u524d\u6839\u636e\u6240\u6301\u65b9\u5757\u504f\u5fc3\u3001\u671d\u5411\u548c\u652f\u6491\u9762\u9ad8\u5ea6\u4fee\u6b63\u843d\u70b9\u3002\u8fd9\u5957\u63a7\u5236\u5668\u4f7f\u7528\u786e\u5b9a\u6027\u63a7\u5236\u5f8b\u3002",
+  "scores": {
+    "native": {
+      "rate": 0.8506944444444443,
+      "fast_rate": 0.59375,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            160,
+            192
+          ],
+          "all_four": [
+            39,
+            48
+          ],
+          "clean": [
+            40,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              36,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            169,
+            192
+          ],
+          "all_four": [
+            40,
+            48
+          ],
+          "clean": [
+            43,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              41,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            161,
+            192
+          ],
+          "all_four": [
+            39,
+            48
+          ],
+          "clean": [
+            39,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              37,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "ff": {
+      "rate": 0.6875,
+      "fast_rate": 0.140625,
+      "nominal_rate": 1.0,
+      "counts": {
+        "fixed": {
+          "corners": [
+            132,
+            192
+          ],
+          "all_four": [
+            32,
+            48
+          ],
+          "clean": [
+            32,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              9,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              63,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-0-fixed": {
+      "rate": 1.0,
+      "fast_rate": 1.0,
+      "nominal_rate": 1.0,
+      "counts": {
+        "fixed": {
+          "corners": [
+            192,
+            192
+          ],
+          "all_four": [
+            48,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-0-fast-fixed": {
+      "rate": 0.9739583333333334,
+      "fast_rate": 1.0,
+      "nominal_rate": 1.0,
+      "counts": {
+        "fixed": {
+          "corners": [
+            187,
+            192
+          ],
+          "all_four": [
+            46,
+            48
+          ],
+          "clean": [
+            46,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              63,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-0-fast-hybrid": {
+      "rate": 0.9861111111111112,
+      "fast_rate": 1.0,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            188,
+            192
+          ],
+          "all_four": [
+            47,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            192,
+            192
+          ],
+          "all_four": [
+            48,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            188,
+            192
+          ],
+          "all_four": [
+            47,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-30-sac": {
+      "rate": 0.9809027777777777,
+      "fast_rate": 0.9479166666666666,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            186,
+            192
+          ],
+          "all_four": [
+            43,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              63,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            187,
+            192
+          ],
+          "all_four": [
+            44,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            192,
+            192
+          ],
+          "all_four": [
+            48,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-30-fast-sac": {
+      "rate": 0.96875,
+      "fast_rate": 0.9479166666666666,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            183,
+            192
+          ],
+          "all_four": [
+            43,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            187,
+            192
+          ],
+          "all_four": [
+            44,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            188,
+            192
+          ],
+          "all_four": [
+            47,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              64,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-60-sac": {
+      "rate": 0.9774305555555555,
+      "fast_rate": 0.9322916666666667,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            187,
+            192
+          ],
+          "all_four": [
+            45,
+            48
+          ],
+          "clean": [
+            47,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            189,
+            192
+          ],
+          "all_four": [
+            46,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              61,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            187,
+            192
+          ],
+          "all_four": [
+            45,
+            48
+          ],
+          "clean": [
+            46,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "pose-60-fast-sac": {
+      "rate": 0.9635416666666666,
+      "fast_rate": 0.9322916666666667,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            183,
+            192
+          ],
+          "all_four": [
+            44,
+            48
+          ],
+          "clean": [
+            46,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            189,
+            192
+          ],
+          "all_four": [
+            46,
+            48
+          ],
+          "clean": [
+            48,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              61,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            183,
+            192
+          ],
+          "all_four": [
+            44,
+            48
+          ],
+          "clean": [
+            45,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              59,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "original-120-fast-hybrid": {
+      "rate": 0.8663194444444445,
+      "fast_rate": 0.640625,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            165,
+            192
+          ],
+          "all_four": [
+            39,
+            48
+          ],
+          "clean": [
+            41,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              41,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            169,
+            192
+          ],
+          "all_four": [
+            40,
+            48
+          ],
+          "clean": [
+            42,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              41,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            165,
+            192
+          ],
+          "all_four": [
+            39,
+            48
+          ],
+          "clean": [
+            41,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              41,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    },
+    "original-90-fast-sac": {
+      "rate": 0.8767361111111112,
+      "fast_rate": 0.671875,
+      "nominal_rate": 1.0,
+      "counts": {
+        "SAC-41": {
+          "corners": [
+            171,
+            192
+          ],
+          "all_four": [
+            41,
+            48
+          ],
+          "clean": [
+            43,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              47,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-42": {
+          "corners": [
+            170,
+            192
+          ],
+          "all_four": [
+            41,
+            48
+          ],
+          "clean": [
+            43,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              42,
+              64
+            ],
+            "1.419": [
+              64,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        },
+        "SAC-43": {
+          "corners": [
+            164,
+            192
+          ],
+          "all_four": [
+            40,
+            48
+          ],
+          "clean": [
+            41,
+            48
+          ],
+          "nominal": [
+            48,
+            48
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "periods": {
+            "1.389": [
+              40,
+              64
+            ],
+            "1.419": [
+              60,
+              64
+            ],
+            "1.449": [
+              64,
+              64
+            ]
+          }
+        }
+      }
+    }
+  },
+  "frozen_at_utc": "2026-11-30T08:05:44.131841+00:00",
+  "hashes": {
+    "configs/stack_target90.json": "1aed93d58a2ca64e3bb0579029c827f22af412dcfb1e1e9c288a88ce936d786c",
+    "runs/final-project/stack-target90/validation/config.json": "da779257526d7dbe55b41963b2ff854f67700c30bb68168823a68d406a8b8827",
+    "runs/final-project/stack-target90/validation/summary.json": "3cefadae552a4ca9f237df85c8aae6de4a8abd1df63ce16c5229488589589830",
+    "sim/stack_target90.py": "75dc1bf706a9f1d5cb28011ac0ebcfa600e2ca1443516b6f25eb5bcae18fc33c",
+    "sim/cartesian_tracking.py": "b3744532022865de4d74a31cd8e24fea1b14401fa92698ae131aabb22b6cce8a",
+    "sim/arm_schedule.py": "bce2a0c93e11eff2186e9d9aa7996b472b1ca5ce9dfadc29d28df639b019c2bb",
+    "sim/course_ablation.py": "9ff9ad792e54e28fe0a7abc1f1e51cf1b89aa1ad020b0b7abda5b6b942e3eb43",
+    "sim/residual_task.py": "0a19f246ca1dfd7b24fdc5cd0812d842b5232ca4c3e19fe525766808766d0211",
+    "sim/load_transfer.py": "2b365aca1608c4dd3e55bc3ff109b8c61d04edd8ccf6223f3658d7ce1646a444",
+    "sim/stack.py": "c2c86f12be8449959e52498a9870d966a480560cbd60f906b40441d9a6d57cfc",
+    "runs/final-project/course-ablation/native-41/policy.zip": "9856eec3fd4f70b403341a6c809bfce04b03444b1ebcf087ba4e1ecd7a79fa76",
+    "runs/final-project/course-ablation/native-42/policy.zip": "fc726c4a5f031d08c6a26b91bd194846b359c97cf84cc104634ce8770ba958fa",
+    "runs/final-project/course-ablation/native-43/policy.zip": "0c31aeb485bd211bae66449dcd291be693f1156b6449f77fab9e2c8b95888f5d"
+  }
+}

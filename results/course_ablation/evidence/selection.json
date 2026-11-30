@@ -1,0 +1,860 @@
+{
+  "split": "validation",
+  "reference": "jitter.step",
+  "selected": "jitter.step",
+  "scores": {
+    "bounded.step": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            64,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            69,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            7,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            23,
+            24
+          ],
+          "clean": [
+            18,
+            24
+          ],
+          "corners": [
+            68,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          0,
+          -1
+        ],
+        "clean": [
+          1,
+          -1,
+          0
+        ],
+        "corners": [
+          -1,
+          0,
+          -1
+        ]
+      },
+      "rank_key": [
+        201,
+        50,
+        -0.027780201550285655,
+        -1
+      ]
+    },
+    "bounded.ramp": {
+      "eligible": true,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            63,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            1,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            23,
+            24
+          ],
+          "clean": [
+            18,
+            24
+          ],
+          "corners": [
+            69,
+            96
+          ],
+          "all_four": [
+            17,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            5,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            22,
+            24
+          ],
+          "clean": [
+            18,
+            24
+          ],
+          "corners": [
+            70,
+            96
+          ],
+          "all_four": [
+            17,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            6,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          -1,
+          -2
+        ],
+        "clean": [
+          1,
+          1,
+          0
+        ],
+        "corners": [
+          -2,
+          0,
+          1
+        ]
+      },
+      "rank_key": [
+        202,
+        52,
+        -0.02204862875043773,
+        -2
+      ]
+    },
+    "jitter.step": {
+      "eligible": true,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            15,
+            24
+          ],
+          "corners": [
+            65,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            17,
+            24
+          ],
+          "corners": [
+            69,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            6,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            18,
+            24
+          ],
+          "corners": [
+            69,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            9,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          0,
+          0
+        ],
+        "clean": [
+          0,
+          0,
+          0
+        ],
+        "corners": [
+          0,
+          0,
+          0
+        ]
+      },
+      "rank_key": [
+        203,
+        50,
+        -0.03234764924588405,
+        -2
+      ]
+    },
+    "jitter.ramp": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            17,
+            24
+          ],
+          "corners": [
+            65,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            1,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            22,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            68,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            6,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            66,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          -2,
+          0
+        ],
+        "clean": [
+          2,
+          -1,
+          -2
+        ],
+        "corners": [
+          0,
+          -1,
+          -3
+        ]
+      },
+      "rank_key": [
+        199,
+        49,
+        -0.02294815456736579,
+        -3
+      ]
+    },
+    "focused.step": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            17,
+            24
+          ],
+          "corners": [
+            68,
+            96
+          ],
+          "all_four": [
+            17,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            8,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            14,
+            24
+          ],
+          "corners": [
+            58,
+            96
+          ],
+          "all_four": [
+            14,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            0,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            65,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            6,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          0,
+          0
+        ],
+        "clean": [
+          2,
+          -3,
+          -2
+        ],
+        "corners": [
+          3,
+          -11,
+          -4
+        ]
+      },
+      "rank_key": [
+        191,
+        47,
+        -0.027486828824834907,
+        -2
+      ]
+    },
+    "focused.ramp": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            15,
+            24
+          ],
+          "corners": [
+            63,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            23,
+            24
+          ],
+          "clean": [
+            15,
+            24
+          ],
+          "corners": [
+            61,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            0,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            14,
+            24
+          ],
+          "corners": [
+            61,
+            96
+          ],
+          "all_four": [
+            14,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            2,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          -1,
+          0
+        ],
+        "clean": [
+          0,
+          -2,
+          -4
+        ],
+        "corners": [
+          -2,
+          -8,
+          -8
+        ]
+      },
+      "rank_key": [
+        185,
+        44,
+        -0.01967437712290917,
+        -3
+      ]
+    },
+    "combined.step": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            64,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            8,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            15,
+            24
+          ],
+          "corners": [
+            63,
+            96
+          ],
+          "all_four": [
+            14,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            5,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            17,
+            24
+          ],
+          "corners": [
+            70,
+            96
+          ],
+          "all_four": [
+            17,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            9,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          0,
+          0
+        ],
+        "clean": [
+          1,
+          -2,
+          -1
+        ],
+        "corners": [
+          -1,
+          -6,
+          1
+        ]
+      },
+      "rank_key": [
+        197,
+        48,
+        -0.02942284252329213,
+        -3
+      ]
+    },
+    "combined.ramp": {
+      "eligible": false,
+      "counts": [
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            14,
+            24
+          ],
+          "corners": [
+            58,
+            96
+          ],
+          "all_four": [
+            14,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            2,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            15,
+            24
+          ],
+          "corners": [
+            65,
+            96
+          ],
+          "all_four": [
+            15,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            3,
+            32
+          ]
+        },
+        {
+          "nominal": [
+            24,
+            24
+          ],
+          "clean": [
+            16,
+            24
+          ],
+          "corners": [
+            65,
+            96
+          ],
+          "all_four": [
+            16,
+            24
+          ],
+          "interior": [
+            0,
+            0
+          ],
+          "fast": [
+            4,
+            32
+          ]
+        }
+      ],
+      "paired_gains": {
+        "nominal": [
+          0,
+          0,
+          0
+        ],
+        "clean": [
+          -1,
+          -2,
+          -2
+        ],
+        "corners": [
+          -7,
+          -4,
+          -4
+        ]
+      },
+      "rank_key": [
+        188,
+        45,
+        -0.02188462547836084,
+        -4
+      ]
+    }
+  },
+  "seeds": [
+    41,
+    42,
+    43
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "selected": "pose-0-fixed",
+  "met_90_percent": true,
+  "rate": 1.0,
+  "unique_physical_conditions": 144,
+  "matched_methods": 7,
+  "checked_fourth_actions": 288,
+  "saturated_primary_actions": 0,
+  "sha256_raw_confirmation": "28b20477f0fb685631cd1addc373ae4b48ecf1991b8c98066f3676eb205fc53f",
+  "frozen_hashes_verified": 13,
+  "cadence_s": 20.92
+}

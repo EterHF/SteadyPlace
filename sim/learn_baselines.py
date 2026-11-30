@@ -10,14 +10,13 @@ import mujoco as mj
 import numpy as np
 
 from sim.evaluate_baselines import aligned_tower_check
-from sim.stack import BLOCK_COUNT, BLOCK_WIDTH, TABLE_Z, Placement, StackRun
+from sim.stack import BLOCK_COUNT, BLOCK_WIDTH, OFFSET_LIMIT_M, TABLE_Z, Placement, StackRun
 
 
 TRAIN_CASES = tuple(product((1.36, 1.40, 1.44, 1.48, 1.52), range(0, 360, 30)))
 TEST_CASES = tuple(product((1.38, 1.42, 1.46, 1.50), range(15, 360, 60)))
 STATE = mj.mjtState.mjSTATE_INTEGRATION
 FIXED_ACTION = np.array([0.0, 0.0, -1.0], dtype=np.float32)
-OFFSET_LIMIT_M = 0.010
 FEATURES = 4 + 10 * BLOCK_COUNT
 
 
@@ -30,13 +29,19 @@ def write_json(path, value):
 def make_snapshot(case):
     period, phase_deg = case
     run = StackRun(period, tray_phase=np.radians(phase_deg))
+    return {"period_s": period, "start_phase_deg": phase_deg, **capture_placement(run)}
+
+
+def capture_placement(run):
     layers = [run.place(i) for i in range(BLOCK_COUNT - 1)]
     p = run.prepare_placement(BLOCK_COUNT - 1)
+    return snapshot_placement(run, p, layers)
+
+
+def snapshot_placement(run, p, layers):
     state = np.empty(mj.mj_stateSize(run.model, STATE))
     mj.mj_getState(run.model, run.data, state, STATE)
     return {
-        "period_s": period,
-        "start_phase_deg": phase_deg,
         "layers": layers,
         "placement": {
             "layer": p.layer, "landing": p.landing.tolist(), "above_tray": p.above_tray.tolist(),
@@ -44,6 +49,23 @@ def make_snapshot(case):
         },
         "state": state.tolist(),
     }
+
+
+def restore_placement(run, snapshot):
+    raw = snapshot["placement"]
+    placement = Placement(**{**raw, "landing": np.array(raw["landing"]),
+                             "above_tray": np.array(raw["above_tray"])})
+    run.reference = placement.above_tray.copy()
+    run.follow = True
+    mj.mj_resetData(run.model, run.data)
+    mj.mj_setState(run.model, run.data, np.array(snapshot["state"]), STATE)
+    mj.mj_forward(run.model, run.data)
+    return placement
+
+
+def residual_controls(action, wait_limit_s):
+    action = np.clip(np.asarray(action, dtype=float), -1, 1)
+    return action[:2] * OFFSET_LIMIT_M, (action[2] + 1.0) * wait_limit_s / 2
 
 
 class LandingEnv(gym.Env):
@@ -66,14 +88,7 @@ class LandingEnv(gym.Env):
         run.period = self.current["period_s"]
         run.omega = 2 * np.pi / run.period
         run.tray_phase = np.radians(self.current["start_phase_deg"])
-        raw = self.current["placement"]
-        self.placement = Placement(**{**raw, "landing": np.array(raw["landing"]),
-                                      "above_tray": np.array(raw["above_tray"])})
-        run.reference = self.placement.above_tray.copy()
-        run.follow = True
-        mj.mj_resetData(run.model, run.data)
-        mj.mj_setState(run.model, run.data, np.array(self.current["state"]), STATE)
-        mj.mj_forward(run.model, run.data)
+        self.placement = restore_placement(run, self.current)
         return self._observation(), {}
 
     def _observation(self):
@@ -93,9 +108,7 @@ class LandingEnv(gym.Env):
     def step(self, action):
         if self.current is None:
             raise RuntimeError("reset() must precede a placement decision")
-        action = np.clip(np.asarray(action, dtype=float), -1, 1)
-        offset = action[:2] * OFFSET_LIMIT_M
-        wait = (action[2] + 1.0) * self.run.period / 2
+        offset, wait = residual_controls(action, self.run.period)
         layer = self.run.complete_placement(self.placement, xy_offset=offset, pre_descent_wait=wait)
         metrics = self.run.evaluate_stack([*self.current["layers"], layer])
         post = metrics["post_release_cycle"]
@@ -128,6 +141,11 @@ def prepare(config):
 
 
 def train(config):
+    snapshots = json.loads(Path(config["bank"]).read_text())["train"]
+    train_actor(config, snapshots, LandingEnv)
+
+
+def train_actor(config, snapshots, environment):
     from stable_baselines3 import SAC, TD3
     from stable_baselines3.common.callbacks import BaseCallback
     from stable_baselines3.common.noise import NormalActionNoise
@@ -135,7 +153,6 @@ def train(config):
     import torch
 
     torch.set_num_threads(1)
-    snapshots = json.loads(Path(config["bank"]).read_text())["train"]
     workers = config["workers"]
     steps = config["steps"]
     if steps <= 128 or steps % workers:
@@ -161,7 +178,7 @@ def train(config):
                 self.successes.clear()
             return True
 
-    env = SubprocVecEnv([lambda: LandingEnv(snapshots) for _ in range(workers)], start_method="fork")
+    env = SubprocVecEnv([lambda: environment(snapshots) for _ in range(workers)], start_method="fork")
     try:
         kwargs = dict(policy="MlpPolicy", env=env, learning_rate=3e-4, batch_size=128,
                       learning_starts=128, buffer_size=steps + 128,
@@ -170,7 +187,9 @@ def train(config):
         if config["algorithm"] == "sac":
             model = SAC(**kwargs, ent_coef="auto_0.1")
         elif config["algorithm"] == "td3":
-            model = TD3(**kwargs, action_noise=NormalActionNoise(np.zeros(3), np.full(3, 0.1)))
+            action_shape = env.action_space.shape
+            noise = NormalActionNoise(np.zeros(action_shape), np.full(action_shape, 0.1))
+            model = TD3(**kwargs, action_noise=noise)
         else:
             raise ValueError("Expected sac or td3")
         trace = Trace()

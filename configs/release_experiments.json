@@ -1,0 +1,15 @@
+{
+  "periods_s": [1.39, 1.42, 1.45],
+  "first_phase_deg": 7.5,
+  "phase_step_deg": 15,
+  "friction_phase_step_deg": 45,
+  "reduced_friction": [0.22, 0.24],
+  "conveyor": {
+    "departure_s": [20.80, 21.10, 21.40],
+    "cruise_speed_m_s": [0.17, 0.20, 0.23],
+    "ramp_s": [0.16, 0.21]
+  },
+  "training_seeds": [41, 137, 271],
+  "training_decisions": 768,
+  "training_workers": 16
+}

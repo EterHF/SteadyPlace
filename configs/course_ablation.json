@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "seeds": [41, 42, 43],
+  "decisions": 4320,
+  "training_workers": 16,
+  "evaluation_workers": 14,
+  "max_parallel": 2,
+  "test_periods_s": [1.39, 1.42, 1.45],
+  "test_phases_deg": [7.8125, 22.8125, 37.8125, 52.8125, 67.8125, 82.8125, 97.8125, 112.8125, 127.8125, 142.8125, 157.8125, 172.8125, 187.8125, 202.8125, 217.8125, 232.8125, 247.8125, 262.8125, 277.8125, 292.8125, 307.8125, 322.8125, 337.8125, 352.8125],
+  "test_friction": [[0.22, 0.24], null],
+  "fastest_train_periods_s": [1.365, 1.395],
+  "fast_sampling_weight": 4,
+  "execution_error": {"offset_mm": 1.0, "timing_ms": 20.0},
+  "random_error_seed": 117871,
+  "bootstrap_seed": 81131,
+  "bootstrap_samples": 4000,
+  "reference": "jitter.step",
+  "promotion": {"max_mean_extra_clean_losses_per_seed": 1, "min_nondecreasing_stress_seeds": 2},
+  "cells": {
+    "native": {"headroom": false, "jitter": false, "focus": false},
+    "bounded": {"headroom": true, "jitter": false, "focus": false},
+    "jitter": {"headroom": true, "jitter": true, "focus": false},
+    "focused": {"headroom": true, "jitter": false, "focus": true},
+    "combined": {"headroom": true, "jitter": true, "focus": true}
+  },
+  "release_arms": {
+    "native": ["step"], "bounded": ["step", "ramp"], "jitter": ["step", "ramp"],
+    "focused": ["step", "ramp"], "combined": ["step", "ramp"]
+  },
+  "archives": {
+    "bank": "runs/final-project/placement-study/prepare/bank.json",
+    "original_bank": "runs/final-project/residual-rl/experiment/bank.json",
+    "sac": "runs/final-project/residual-rl/experiment/sac",
+    "td3": "runs/final-project/residual-rl/recovery/td3",
+    "q": "runs/final-project/residual-rl/experiment/fit",
+    "jitter": "runs/final-project/placement-study/tolerance/sac-{seed}",
+    "tolerance_results": "runs/final-project/placement-study/tolerance/evaluate-{seed}/summary.json",
+    "sac_results": "runs/final-project/residual-rl/recovery/evaluate-sac/summary.json",
+    "td3_results": "runs/final-project/residual-rl/recovery/evaluate-td3/summary.json",
+    "q_results": "runs/final-project/residual-rl/experiment/evaluate-fitted/summary.json"
+  }
+}
