@@ -10,11 +10,11 @@ from sim.visual_perception import MonocularPerception, TrackingLost, TrayEstimat
 
 
 class VisualStack(CartesianTrackingRun):
-    def __init__(self, period, *, schedule, image_sink=None, blackout=False, **kwargs):
+    def __init__(self, period, *, schedule, image_sink=None, blackout=False, refine=True, **kwargs):
         super().__init__(period, **kwargs)
         self.limit = schedule["limit_s"]
         self.camera = RGBCamera(self.model, self.data)
-        self.perception = MonocularPerception()
+        self.perception = MonocularPerception(refine=refine)
         self.tracker = TrayEstimator()
         self.image_sink = image_sink
         self.blackout = blackout
