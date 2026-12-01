@@ -10,14 +10,14 @@ from sim.visual_perception import MonocularPerception, TrackingLost, TrayEstimat
 
 
 class VisualStack(CartesianTrackingRun):
-    def __init__(self, period, *, schedule, image_sink=None, blackout=False, refine=True, **kwargs):
+    def __init__(self, period, *, schedule, image_sink=None, blackout_at_s=None, refine=True, **kwargs):
         super().__init__(period, **kwargs)
         self.limit = schedule["limit_s"]
         self.camera = RGBCamera(self.model, self.data)
         self.perception = MonocularPerception(refine=refine)
         self.tracker = TrayEstimator()
         self.image_sink = image_sink
-        self.blackout = blackout
+        self.blackout_at_s = blackout_at_s
         self.next_frame = 0.
         self.last_frame = -1.
         self.frame = None
@@ -33,7 +33,7 @@ class VisualStack(CartesianTrackingRun):
         if now <= self.last_frame + 1.e-8 or (not force and now < self.next_frame - 1.e-8):
             return
         rgb = self.camera.read(self.data)
-        if self.blackout:
+        if self.blackout_at_s is not None and now >= self.blackout_at_s - 1.e-8:
             rgb.fill(0)
         self.frame = self.perception.observe(rgb)
         self.frames += 1

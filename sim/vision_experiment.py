@@ -112,8 +112,9 @@ def rollout(period, phase, corner, method, video_path=None):
             if video:
                 stack.callback(video.close)
             diag = CameraScores(video)
+            shutter = {"blackout": 0., "in_motion_blackout": 3.}.get(method)
             run = VisualStack(period, image_sink=diag.on_image, refine=method != "rgb_raw",
-                              blackout=method == "blackout", **options)
+                              blackout_at_s=shutter, **options)
             stack.callback(run.camera.close)
             run.on_step = diag.on_step
         stages = []
@@ -142,6 +143,7 @@ def rollout(period, phase, corner, method, video_path=None):
                           arm_contact_steps=cycle["arm_contact_steps"])
         except TrackingLost as exc:
             result["tracking_stop"] = str(exc)
+            result["stopped_at_s"] = float(run.data.time)
         result["layers"] = [{"grasped": s["grasped"], "lift_height_mm": s["lift_height_mm"],
                              "supported_after_retract": s["supported_after_retract"]} for s in stages]
         if diag:
@@ -152,14 +154,14 @@ def rollout(period, phase, corner, method, video_path=None):
     return result
 
 
-def pilot_cases():
+def pilot_cases(bins):
     # The six phase values are selected by bin index only. No trial outcome is read here.
     spec = read("configs/stack_target90.json")
     n = spec["confirmation_phase_bins"]
     rng = np.random.default_rng(spec["confirmation_phase_seed"])
     for period in spec["periods_s"]:
         phases = (np.arange(n)+rng.uniform(.02, .98, n))*360/n
-        for index in (0, 12):
+        for index in bins:
             for corner in CORNERS:
                 yield period, round(float(phases[index]), 5), corner
 
@@ -195,7 +197,7 @@ def job(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=("calibration", "pilot", "blackout"), default="calibration")
+    parser.add_argument("--suite", choices=("calibration", "pilot", "crossing", "blackout"), default="calibration")
     parser.add_argument("--output", type=Path, default=Path("runs/vision"))
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--video", action="store_true", help="Record both camera variants of the calibration case.")
@@ -203,8 +205,10 @@ def main():
     if args.video and args.suite != "calibration":
         parser.error("--video is for calibration")
     args.output.mkdir(parents=True, exist_ok=True)
-    cases = list(pilot_cases()) if args.suite == "pilot" else [(1.387, 54.5, "minus_plus")]
-    methods = ("blackout",) if args.suite == "blackout" else METHODS
+    phase_bins = {"pilot": (0, 12), "crossing": (6, 18)}
+    cases = (list(pilot_cases(phase_bins[args.suite])) if args.suite in phase_bins
+             else [(1.387, 54.5, "minus_plus")])
+    methods = ("blackout", "in_motion_blackout") if args.suite == "blackout" else METHODS
     jobs = [(*case, method, args.output/f"{method}.mp4" if args.video and method != "state" else None)
             for case in cases for method in methods]
     if args.workers == 1:
@@ -212,10 +216,12 @@ def main():
     else:
         with ProcessPoolExecutor(args.workers, mp_context=multiprocessing.get_context("spawn")) as pool:
             rows = list(pool.map(job, jobs))
-    if args.suite == "pilot":
+    if args.suite in phase_bins:
         archive_check(rows)
     if args.suite == "blackout":
         assert not rows[0]["success"] and rows[0]["camera"]["tray_detections"] == 0 and rows[0]["tracking_stop"]
+        assert (not rows[1]["success"] and rows[1]["camera"]["tray_detections"] > 0
+                and rows[1]["tracking_stop"] == "tray motion unavailable" and 3. <= rows[1]["stopped_at_s"] < 3.5)
     out = {"suite": args.suite, "paired_cases": len(cases), "summary": summarize(rows), "rows": rows}
     (args.output/f"{args.suite}.json").write_text(json.dumps(out, indent=2, allow_nan=False)+"\n")
     print(json.dumps(out["summary"], indent=2), flush=True)
