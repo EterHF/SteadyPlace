@@ -31,7 +31,7 @@ class RuleStackRun(StackRun):
     def _landing_target(self, layer, landing):
         if not self.align_landing:
             return landing
-        # Simulation pose is a noiseless proxy for a visual estimate at the standoff.
+        # Read the simulated support and block positions once above the landing target.
         support = self.tray if layer == 0 else self.blocks[layer - 1]
         offset = self.data.xpos[support, :2] - self.data.xpos[self.blocks[layer], :2]
         corrected = landing.copy()

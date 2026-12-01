@@ -51,8 +51,8 @@ def history_prefix(case, *, spec):
             speed = run.tray_velocity
             acceleration = (speed - previous_speed) / (stride * run.dt)
             previous_speed = speed
-            # A timestamped camera proxy. Noise on each visible block position
-            # is added before taking differences with the tray or lower block.
+            # Sample numeric simulated poses and add noise before taking
+            # differences with the tray or lower block.
             place_noise = rng.normal(0, spec["position_noise_mm"] * 0.001, len(positions))
             observed_offsets = np.diff(np.r_[tray, positions + place_noise])
             tilt = run.data.xmat[run.blocks[:layer + 1], 5]
