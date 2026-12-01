@@ -175,7 +175,7 @@ def generate_report(data, selection, config, spec, destination):
                   selection["description"], "",
                   "固定方法每个物理工况只计一次。三种子方法按相位配对，置信区间以固定训练种子为条件。"
                   "新增的控制自由度是对运输和撤离时间的重新分配。托盘指令、致动器限幅、摩擦、撤手判据和总节拍相同。"
-                  "评测使用已知托盘轨迹和 MuJoCo 提供的积木位姿真值。主方案在位姿输入有误差、接触参数变化或非周期输送下的表现仍待验证。", "",
+                  "评测使用已知托盘轨迹和 MuJoCo 提供的积木位姿真值。后续单目 RGB 配对试验见[视觉实验](../vision_pilot/RESULTS.md)。非周期输送和更广的接触参数变化仍待验证。", "",
                   "[评测协议](PROTOCOL.md) · [冻结记录与验证排名](selection.json) · [完整统计](comparison.json) · [回放核对](witness.json)", ""])
     if "all_pass_lower95" in primary:
         n = sum(len(v) for v in primary["case_rates"].values())

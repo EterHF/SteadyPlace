@@ -2,9 +2,13 @@
 
 固定料台上有四个边长 50 mm、质量 85 g 的方块，机械臂逐个抓起，放到沿 y 轴往复运动的托盘上。每层预算 5.23 s。每块须抓牢、抬升超过 65 mm，撤离时已获得承托。第四层撤手后再观察一个输送周期，要求层序正确、全程无机械臂接触，且至少 99% 的时间四层同时获得承托。主方案依次决定**何时到达、夹爪落在哪里、七个关节各施多少力矩**。[场景与动作顺序](../sim/stack.py) · [独立测试协议](../results/stack_target90/PROTOCOL.md)
 
-## 主方案怎样放一块积木
+## 视觉控制怎样获得场景输入
 
-**输入是 MuJoCo 状态和已知的托盘运动参数。** 积木和支撑物的位置、朝向直接取自 `data.xpos` 和 `data.xmat`，夹爪工具中心点的位姿取自 `data.site_xpos` 和 `data.site_xmat`。滑台位移和速度取自滑动关节的 `data.qpos` 和 `data.qvel`。调度器用设定的周期、初始相位和 `data.time` 计算相位。只有录制演示时才把场景渲染成图像。[落点控制](../sim/cartesian_tracking.py) · [相位调度](../sim/arm_schedule.py) · [演示渲染](../sim/demo.py)
+单台固定彩色相机拍摄托盘和积木表面的标记。取料时，利用像素射线与已知料台高度求抓取中心。进入搬运后，用一段托盘图像拟合往复运动，预测下一个换向时刻。每层触台前，根据标记角点估算所持块和下一层支撑面的三维位姿。视觉模块输出抓取点、托盘位移及其导数、方块位置和朝向。它们驱动原有时间调度与六维跟踪，关节反馈继续以 2 ms 周期闭环。这一实现使用确定性控制，既有 SAC 的 52 维输入和成绩仍属于真值实验。[相机与标记](../sim/rgb_camera.py) · [像素到位姿](../sim/visual_perception.py) · [控制入口](../sim/visual_stack.py) · [配对结果](../results/vision_pilot/RESULTS.md)
+
+## 真值主方案怎样放一块积木
+
+**输入是 MuJoCo 状态和已知的托盘运动参数。** 积木和支撑物的位置、朝向直接取自 `data.xpos` 和 `data.xmat`，夹爪工具中心点的位姿取自 `data.site_xpos` 和 `data.site_xmat`。滑台位移和速度取自滑动关节的 `data.qpos` 和 `data.qvel`。调度器用设定的周期、初始相位和 `data.time` 计算相位。该组实验的视频由渲染器另行生成。[落点控制](../sim/cartesian_tracking.py) · [相位调度](../sim/arm_schedule.py) · [演示渲染](../sim/demo.py)
 
 ```mermaid
 flowchart LR
