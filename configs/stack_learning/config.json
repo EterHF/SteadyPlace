@@ -1,5 +1,0 @@
-{
-  "stage": "prepare",
-  "bank": "bank.json",
-  "workers": 20
-}

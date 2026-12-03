@@ -1,0 +1,1 @@
+{"utc":"2026-12-03T08:31:14.945523+00:00","jobs":1920,"physical_starts":16,"source_signature":"27c74920a1e66645725ed3385bfcdf843db41e13efb3fde0fd81971c3326b296","trial_sha256":"bef360d2ee43018a2eac2780f5fa98372dfdef8e555892baf343ad5e593e6716","reference_missing":41,"checks":["job identity","denominator","group aggregates","phase pairing"]}
