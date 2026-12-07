@@ -25,7 +25,8 @@ class StreamDigest:
 
 def paired_transport(cell, controller, heights):
     parked = cell.data.qpos[:9].copy()
-    port = Port(cell.vision,lambda:float(cell.data.time),lambda:cell.arm.rotation.copy(),cell.move_to)
+    port = Port(cell.vision,lambda:float(cell.data.time),lambda:cell.arm.rotation.copy(),cell.move_to,
+                tcp_velocity=lambda:cell.arm.velocity,tcp_position=lambda:cell.arm.position.copy())
     events, stop, work, _ = controller(port)
     if cell.follow:
         try:

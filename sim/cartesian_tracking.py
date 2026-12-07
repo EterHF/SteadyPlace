@@ -38,6 +38,12 @@ class EncoderArm:
     def rotation(self):
         return self.data.site_xmat[self.site].reshape(3,3)
 
+    @property
+    def velocity(self):
+        """World-frame TCP velocity from the nominal arm and joint encoders."""
+        mj.mj_jacSite(self.model, self.data, self.jacp, None, self.site)
+        return self.jacp[:, :7] @ self.data.qvel[:7]
+
     def torque(self,position,velocity,acceleration,yaw,yaw_rate,yaw_acc,payload,vertical_stiffness):
         mj.mj_jacSite(self.model,self.data,self.jacp,self.jacr,self.site)
         jac=np.vstack((self.jacp[:,:7],self.jacr[:,:7]))
@@ -75,9 +81,14 @@ class CartesianTrackingRun(StackRun):
         return (t**3*(10-15*t+6*t*t),30*t*t*(1-t)**2/self.segment_duration,
                 60*t*(1-t)*(1-2*t)/self.segment_duration**2)
 
-    def _step(self,position,velocity,grip,payload,vertical_stiffness):
+    def _step(self,position,velocity,grip,payload,vertical_stiffness,*,vertical_acceleration=None,rail_acceleration=0.):
         s,ds,dds=self.motion_fraction()
-        effort=self.arm.torque(position,velocity,self.acceleration_reference(s,ds,dds),
+        acceleration=self.acceleration_reference(s,ds,dds)
+        if vertical_acceleration is not None:
+            acceleration[2]=vertical_acceleration
+        if rail_acceleration:
+            acceleration[1]+=rail_acceleration
+        effort=self.arm.torque(position,velocity,acceleration,
             self.last_yaw+self.yaw_delta*s,self.yaw_delta*ds,self.yaw_delta*dds,payload,vertical_stiffness)
         self.apply_actuators(effort,grip)
 

@@ -38,12 +38,24 @@ def make_model(count):
 
 class Port:
     """Only robot FK, the delivered-camera estimator and a motion command cross this boundary."""
-    def __init__(self,vision,clock,rotation,move):
+    def __init__(self,vision,clock,rotation,move,*,tcp_velocity=None,tcp_position=None):
         self.vision=vision;self._clock=clock;self._rotation=rotation;self.move=move
+        self._tcp_velocity=tcp_velocity
+        self._tcp_position=tcp_position
     @property
     def now(self):return self._clock()
     @property
     def wrist_rotation(self):return self._rotation()
+    @property
+    def tcp_velocity(self):
+        if self._tcp_velocity is None:
+            raise RuntimeError("Encoder velocity is unavailable on this port")
+        return self._tcp_velocity()
+    @property
+    def tcp_position(self):
+        if self._tcp_position is None:
+            raise RuntimeError("Encoder position is unavailable on this port")
+        return self._tcp_position()
 
 
 class Cell(CartesianTrackingRun):
@@ -185,21 +197,31 @@ class Cell(CartesianTrackingRun):
             self.applied_grip=heappop(self.grip_queue)[1]
         return self.applied_grip
 
-    def move_to(self,stage,target,duration,*,follow=False,grip=OPEN,payload=0.,yaw=0.,soft=False):
+    def move_to(self,stage,target,duration,*,follow=False,grip=OPEN,payload=0.,yaw=0.,soft=False,
+                vertical_reference=None,contact_control=None):
         self.stage=stage;self.begin_measure(stage)
         ticks=max(1,round(duration/self.dt));self.segment_start=float(self.data.time)
         self.segment_duration=ticks*self.dt;self.segment_delta=target-self.reference;self.frame_start=int(self.follow)
         self.frame_change=int(follow)-int(self.follow);self.yaw_delta=yaw-self.last_yaw
-        for _ in range(ticks):
+        for tick in range(ticks):
             self.capture()
             self.optical_motion=self.vision.motion.state(self.data.time) if self.follow or follow else (0.,0.,0.)
             s,ds,_=self.motion_fraction();weight=self.frame_start+self.frame_change*s
             pos=self.reference+s*self.segment_delta;vel=ds*self.segment_delta
             pos[1]+=weight*self.optical_motion[0];vel[1]+=weight*self.optical_motion[1]+self.frame_change*ds*self.optical_motion[0]
-            super()._step(pos,vel,self.deliver_gripper(grip),payload,620. if soft else 1000.)
-            if self.command_record is not None:self.command_record(self.data.time,self.data.ctrl[:7].copy(),grip)
+            command=grip(tick*self.dt) if callable(grip) else grip
+            normal_acceleration=None
+            if vertical_reference is not None:
+                pos[2],vel[2],normal_acceleration=vertical_reference(float(self.data.time))
+            load=payload(tick*self.dt) if callable(payload) else payload
+            gain,rail=(620. if soft else 1000.,0.) if contact_control is None else contact_control(float(self.data.time))
+            super()._step(pos,vel,self.deliver_gripper(command),load,gain,
+                          vertical_acceleration=normal_acceleration,rail_acceleration=rail)
+            if self.command_record is not None:self.command_record(self.data.time,self.data.ctrl[:7].copy(),command)
             self.score_motion(stage)
         self.reference=target.copy();self.last_yaw=yaw;self.follow=follow
+        if vertical_reference is not None:
+            self.reference[2]=pos[2]
         if stage=='retract':
             self.active=None
             if self.loaded is not None and np.linalg.norm(self.data.xpos[self.blocks[self.loaded],:2]-FEED)>.046:
