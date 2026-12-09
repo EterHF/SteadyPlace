@@ -1,64 +1,69 @@
-# SteadyPlace
+# SteadyPlace · 变速输送托盘上的在线叠放
 
-Franka Panda 从单个料口逐件拿取包装，叠放到往复变速的输送托盘上。四件全部放好后，塔须连续六个托盘周期保持层序，每个周期至少 99% 的采样时刻保持全部层间支撑，机械臂全程脱离。五种刚性包装包括纸盒、茶罐、皂盒、窄盖调料罐和酸奶杯。[仿真录像](results/stack_capacity/audit/three_packages.mp4) · [物品外形](results/stack_capacity/audit/packages.png)
+Panda 机械臂从单件料口取出四件包装，在往复变速的托盘上叠放。包装从纸盒、茶叶罐、皂盒、调料罐和酸奶杯中抽取，允许重复。接近承托面和开爪时，腕部可能受到沿轨推力。**撤手后，整塔还要稳定运行 6 个周期。**
 
-标定单目相机以 10 Hz 拍摄，每件包装顶面贴同款标记。控制器从已送达图像估计承托面、抓取偏差和托盘运动，用 500 Hz 的关节编码器计算夹爪位姿与速度。每件调用同一策略。最近有效托盘曝光超过 0.40 s 时停止跟随。真实摩擦、托盘运动和接触力只用于生成仿真及事后评分。[观测约束](AGENTS.md)
+## 从零运行
 
-## 哪些改动有用
-
-下表是相机延迟 100 ms 时的正式结果。22 种四件组合共 88 个作业，各方法面对相同的物品、顺序、运动起点和成像噪声。托盘周期 1.75 s，件间摩擦系数 0.22。各组用时中位数均为 27.50 s。
-
-| 控制方法 | 末段动作 | 六周期成塔 | 首触峰值 N | 脱指后滑移 mm |
-|---|---|---:|---:|---:|
-| `fixed_split` | 固定分段下降，停留后开爪 | 48/88 | 6.39 | 1.06 |
-| `relief` | 停留时按编码器跟踪偏差微调高度（±1 mm），逐渐卸载、开爪并竖直撤手 | 45/88 | 6.87 | 1.02 |
-| `paced` | 在轻触卸压基础上，把最后 8 mm 从 0.42 s 延长到 0.50 s，总时长相同 | 45/88 | 5.40 | 0.89 |
-| `constant_soft` | 在新节奏下，把末段竖直跟踪频率从 14.2 降至 8.8 rad/s | 44/88 | 4.89 | 0.73 |
-| `normal` | 估计间隙从 8 mm 减至 1 mm 时，逐渐降低同一竖直增益 | 43/88 | 5.01 | 0.74 |
-| `tangent` | 按夹爪与承托面的速度差修正沿轨加速度，遮挡时用视觉估计的托盘速度 | 44/88 | 5.56 | 0.85 |
-| `coupled` | 同时调竖直增益和沿轨加速度 | 45/88 | 4.69 | 0.82 |
-
-峰值取每件首触后 100 ms 内的最大法向力，滑移取脱指后 0.20 s 内相对承托面的最大沿轨位移。表中两项均先取作业内最差的可测放置，再取组内中位数。固定低增益降低了冲击和短时滑移，成塔次数仍以固定分段最多。联合反馈在已有包装上开爪的 255 次中，全部只能用托盘的视觉速度估计承托面速度。延迟增至 150 ms 时，固定分段与联合反馈分别成塔 42/88 和 41/88。[逐作业数据](results/reference.csv)
-
-另有一组独立的 32 个四件作业，用于比较**联合规划和强化学习**。`joint` 从可见轮廓估算支撑宽度，根据运动预测选择沿轨落点和开爪时机。`prior` 是解析接触控制，`analytic` 是在验证集选定参数的解析对照。残差 SAC 在名义面上方 23 mm 处用视觉和编码器决策一次，调节最后 8 mm 的下降时间、沿轨速度微调和渐开时长。100 ms 下固定分段成塔 17/32，联合规划 15/32，解析先验 17/32，三个 SAC 种子依次为 17/32、16/32、15/32。[划分与种子](sim/parallel_design.py) · [训练好的策略](policies)
-
-## 复现
-
-需要 Python 3.11 和支持 EGL 的 Linux 图形驱动。运行仿真和已训练策略只需基础依赖。
+需要 Linux x86-64、Python 3.11（含 `venv`）和支持 EGL 的图形驱动。首次运行需要联网安装依赖。机械臂模型已随仓库提供，场景由代码生成，无需准备数据或权重。
 
 ```bash
 git clone https://github.com/EterHF/SteadyPlace.git
 cd SteadyPlace
-conda create -y -p ./.conda/envs/carryplace python=3.11 pip
-conda activate ./.conda/envs/carryplace
-python -m pip install -r requirements.txt
-export MUJOCO_GL=egl PYTHONNOUSERSITE=1 OPENBLAS_NUM_THREADS=1
-python -m sim.evaluate --case B19_1_drawn --methods fixed_split constant_soft --verify
+./run.sh
 ```
 
-这个工况中固定低增益成塔，固定分段在撤手后失稳。将工况换成 `B19_1_reverse`，同批物品反序供料，两种方法的成败互换。
+`./run.sh` 创建并使用 `.venv`，安装 [四项依赖](requirements.txt)，从头训练两套策略，完成 1,152 次主评测。快速检查用 `./run.sh --smoke`，它用第一个种子、少量真实作业完成训练更新和四种方法的评测。**冒烟成绩不代表正式性能。**
 
-```bash
-# 在全部 88 个接触工况上复现 100 ms 对照，并保存逐作业 CSV
-python -m sim.evaluate --all --workers 4 --verify --output runs/contact.csv
-# 在相同工况下比较规划、解析控制和三个已训练的 SAC 策略
-python -m sim.evaluate --suite policy --case test_P00_drawn --verify
-# 检查观测、动作回放和实验划分
-python -m unittest discover -s tests -q
+- 已安装依赖可直接用 `python main.py`。用 `python main.py --help` 查看参数，`python -m unittest discover -s tests -q` 运行测试。
+- [config.json](config.json) 默认使用种子 419、793、1259 和 4 个渲染进程。单次 SAC 每种子训练 64 轮 × 12 个作业，闭环 SAC 训练 32 轮 × 8 个作业。可用 `--workers 8 --devices 0 1` 指定并行度和 EGL 设备。SAC 在 CPU 上更新。
+- 每次运行在 `runs/<实验名>/<时间>/` 生成参数、策略、逐次记录 `trials.csv` 和汇总 `summary.csv`。完整主实验另有配对比较 `paired.csv`。结果互相独立，默认不读取旧输出。
+
+## 主实验
+
+物品脱指后即使几乎没滑动，也可能已经偏离托盘中心。连续几件偏向同侧，整塔就容易在下一次加速时倒下。
+
+1. **接触控制**　单次 SAC 每件决策一次，调整末段下降时间、沿轨速度和开爪时长。闭环 SAC（M2）每 50 ms 更新沿轨与竖直阻抗、阻尼、沿轨偏置、下降时长和开爪速率。它还利用相对速度、振动能量和标称机械臂的运动预测误差。
+2. **视觉配准**　抓取偏差不可见时，用固定料口标记估算相机沿轨偏移。已直接看见手中物品时，避免重复校正。
+3. **整塔对中**　先对准可见承托面，再根据它相对托盘中心的偏移向内修正。忽略测量噪声范围内的偏差，修正量不超过 3 mm。主方案 `m2_both` 组合以上两种修正，与 `m2` 共用同一套闭环权重。
+
+主测试集 `fresh` 使用训练时没见过的 16 组包装，每组按正反顺序各放一次。每种顺序测正向、反向持续推力（±2.4 N，持续 0.46 s）和三次变向脉冲，共 3 个训练种子，每种方法 288 个作业。
+
+| 方法 | 成塔 | 脱指偏差 mm | 滑移 mm | 冲击 N | 作业时间 s |
+|---|---:|---:|---:|---:|---:|
+| 单次 SAC `single` | 128/288 · 44.4% | 4.66 | 1.08 | 6.57 | 27.5 |
+| 单次 SAC 加配准 `single_anchor` | 159/288 · 55.2% | **2.99** | 1.24 | 6.68 | 27.5 |
+| 闭环 SAC `m2` | 122/288 · 42.4% | 5.03 | 1.35 | 7.12 | 27.5 |
+| **闭环 SAC 加配准和对中 `m2_both`** | **165/288 · 57.3%** | 4.22 | 1.46 | 7.02 | 27.5 |
+
+主方案比原 M2 多成功 **43 次**，提高 14.9 个百分点（按包装组合重采样，95% 区间为 +7.6 至 +24.3）。比单次 SAC 加配准多成功 6 次，区间为 −3.5 至 +6.6，尚不能确认有优势。两类 SAC 训练工况和预算不同，优先比较同一策略修正前后。
+
+**评分口径**　四件都要抓起、抬升超过 65 mm 并在撤手时得到支撑。后续每个周期至少 99% 的采样点保持完整承托链，顺序不变，机械臂不再碰塔。视觉中断计入失败。偏差取脱指时沿轨中心差，滑移取其后 0.2 s 内最大相对位移，冲击取首触后 0.1 s 内峰值力。三项均先取作业内最大绝对值，再报有效作业中位数。用时不含验证周期。
+
+## 补充实验
+
+| 目的与改动 | 从零运行 | 历史结果 |
+|---|---|---|
+| 分开检验配准、对中和额外一维 SAC | `./run.sh --suite ablation` | 仅配准 53.5%，仅对中 51.0%，学习修正 50.7%，配准加解析对中 57.3% |
+| 检验延迟、丢帧、低摩擦、质量及重心变化 | `./run.sh --suite robustness` | 主方案无推力时 52/96，组合变化时 20/96，不能单独归因于延迟 |
+| 固定分段下降与柔顺、速度联合反馈 | `./run.sh --suite contact` | 早期测试集上 44/96 和 47/96 |
+| 闭环依次增加能量、动力学残差、支撑裕度和短时预测，另测接近后冻结动作 | `./run.sh --suite mechanics` | 普通闭环 46.5%，M1 至 M4 分别为 44.8%、45.1%、44.1%、42.0%，未见稳定提升 |
+| 复盘单次 SAC 和 M2 成败相反的作业 | `./run.sh --suite review` | 36 次仅单次成功，14 次仅 M2 成功。前 36 次中有 26 次 M2 滑移更小，仍然倒塔或未完成 |
+
+`./run.sh --suite all` 共享训练结果并去重，覆盖全部 5,280 次评测。[历史汇总](results/benchmark.csv) 同时列出作业数和各项有效测量数。`test` 是早期工况，`fresh` 重新抽取顺序、物理参数和相机偏移，两个测试集分开比较。历史闭环训练前 9 轮用 OSMesa，之后和正式评测用 EGL。当前默认全程 EGL，渲染和数值差异可能改变重训成绩。
+
+## 观测边界与代码
+
+相机以 10 Hz 拍摄 960 × 600 的单目 RGB，记录曝光时刻及当时的编码器位姿。主评测延迟 100 ms，图像抖动标准差 0.5 px，相机沿轨偏移在 ±8 mm 内。所有包装顶面共用同一图案。只用已送达的图像估计托盘运动、承托面和抓取偏差。运动估计过期 0.4 s 后停止，配准证据不足时不校正，连续 3 帧看见空料口才结束。
+
+关节编码器、时钟和已发指令以 500 Hz 同步更新，假设编码器无丢样。每次放置调用同一策略。层号、库存、物体身份、真实托盘轨迹和接触力均不进入决策或回报。仿真真值只用于物理过程、渲染和独立评分。详见 [观测约束](AGENTS.md)。
+
+```text
+run.sh · main.py · config.json   安装、入口与默认参数
+assets/                          Panda 模型、网格和许可证
+sim/                             场景、视觉、控制、SAC、训练和评分
+supplementary/                   规则控制、短时预测和失败复盘
+results/benchmark.csv            历史汇总
+tests/                           观测、动作、回报和配对回归测试
 ```
 
-参考 CSV 含 968 个接触作业和 672 个规划及学习对照作业。用 `--delay-ms 150` 改图像延迟，`--traces runs/traces` 保存逐件观测、动作和事后评分。CSV 中的空值表示缺测或该项不适用。三周期滑移只对交完四件的作业计算，提前停机计成塔失败。原来的 2–11 件数量实验可用 `python -m sim.run_baseline` 复现单个作业，或用 `--all` 跑全组。[数量实验原始记录](results/stack_capacity/ladder/trials.jsonl.gz)
-
-## 继续改进
-
-- **接触与撤手**　从 `feedback_targets` 修改“估计间隙 → 竖直增益”或“沿轨速度差 → 加速度”，用同一工况与 `fixed_split`、`constant_soft` 比较。评测入口支持指定方法、图像延迟和输出 CSV。[控制律](sim/precontact_control.py) · [评测入口](sim/evaluate.py)
-- **落点与开爪时机**　在支撑边界和视觉运动预测给定的情况下，修改候选落点或时机评分。[联合规划](sim/stability_planner.py)
-- **残差 SAC**　动作、视觉回报和观测回放在同一模块。默认每个种子训练 64 轮，每轮 12 个作业。加 `--waves 2` 可先试两轮，同一输出目录支持续训。修改动作或回报后，给新实验指定独立的 `--output` 目录。[观测、动作与回报](sim/residual_placement.py) · [SAC 算法来源](https://proceedings.mlr.press/v80/haarnoja18b.html)
-
-```bash
-python -m pip install torch==2.7.1
-python -m sim.train_sac --seed 419 --workers 4
-python -m sim.evaluate --suite policy --methods prior --actor runs/sac/419/actor.npz
-```
-
-仿真使用 MuJoCo，标记识别使用 OpenCV。Panda 模型和网格来自 MuJoCo Menagerie，按 Apache-2.0 使用。[MuJoCo](https://github.com/google-deepmind/mujoco) · [OpenCV](https://github.com/opencv/opencv) · [Panda 模型](https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda) · [资产许可](assets/franka_emika_panda/LICENSE)
+改工况看 [scenarios.py](sim/scenarios.py)，改闭环动作看 [policy.py](sim/policy.py)，改配准和对中看 [registration.py](sim/registration.py)。模型来自 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda)（[Apache 2.0](assets/franka_emika_panda/LICENSE)）。算法参考 [Haarnoja 等，Soft Actor-Critic，2018](https://proceedings.mlr.press/v80/haarnoja18b.html)。

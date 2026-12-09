@@ -1,0 +1,8 @@
+{
+  "seeds": [419, 793, 1259],
+  "workers": 4,
+  "single_waves": 64,
+  "feedback_waves": 32,
+  "feedback_updates": 384,
+  "alignment_waves": 16
+}

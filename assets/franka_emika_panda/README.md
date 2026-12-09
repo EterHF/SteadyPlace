@@ -5,7 +5,7 @@
 
 ## Changelog
 
-See [CHANGELOG.md](./CHANGELOG.md) for a full history of changes.
+See [the upstream changelog](https://github.com/google-deepmind/mujoco_menagerie/blob/main/franka_emika_panda/CHANGELOG.md) for a full history of changes.
 
 ## Overview
 
@@ -15,9 +15,7 @@ Emika](https://www.franka.de/company). It is derived from the [publicly
 available URDF
 description](https://github.com/frankaemika/franka_ros/tree/develop/franka_description).
 
-<p float="left">
-  <img src="panda.png" width="400">
-</p>
+Source: [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda). This project bundles the Panda XML, its required meshes and the [Apache 2.0 license](LICENSE).
 
 ## URDF → MJCF derivation steps
 

@@ -37,26 +37,7 @@
       <site name="landing_mark" type="box" pos="0 0 0.01515" size="0.036 0.036 0.00012"
         rgba="0.36 0.78 0.76 0.64" />
     </body>
-    <body name="block1" pos="0.55 -0.20 0.145">
-      <freejoint />
-      <geom name="cube1" type="box" size="0.025 0.025 0.025" mass="0.085"
-        rgba="0.96 0.47 0.28 1" friction="0.46 0.005 0.0007" solref="0.008 1" />
-    </body>
-    <body name="block2" pos="0.43 -0.20 0.145">
-      <freejoint />
-      <geom name="cube2" type="box" size="0.025 0.025 0.025" mass="0.085"
-        rgba="0.98 0.72 0.25 1" friction="0.46 0.005 0.0007" solref="0.008 1" />
-    </body>
-    <body name="block3" pos="0.55 -0.32 0.145">
-      <freejoint />
-      <geom name="cube3" type="box" size="0.025 0.025 0.025" mass="0.085"
-        rgba="0.32 0.69 0.96 1" friction="0.46 0.005 0.0007" solref="0.008 1" />
-    </body>
-    <body name="block4" pos="0.43 -0.32 0.145">
-      <freejoint />
-      <geom name="cube4" type="box" size="0.025 0.025 0.025" mass="0.085"
-        rgba="0.73 0.48 0.96 1" friction="0.46 0.005 0.0007" solref="0.008 1" />
-    </body>
+    <!-- Package bodies are generated from the sampled order in model.py. -->
   </worldbody>
   <actuator>
     <motor name="tray_drive" joint="tray_slide" ctrlrange="-60 60" />
