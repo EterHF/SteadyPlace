@@ -66,4 +66,60 @@ results/benchmark.csv            历史汇总
 tests/                           观测、动作、回报和配对回归测试
 ```
 
-改工况看 [scenarios.py](sim/scenarios.py)，改闭环动作看 [policy.py](sim/policy.py)，改配准和对中看 [registration.py](sim/registration.py)。模型来自 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda)（[Apache 2.0](assets/franka_emika_panda/LICENSE)）。算法参考 [Haarnoja 等，Soft Actor-Critic，2018](https://proceedings.mlr.press/v80/haarnoja18b.html)。
+## 修改与扩展指南
+
+只想调训练量或并行度，先看 [config.json](config.json)。要改放置策略，可从 [placement.py](sim/placement.py) 的 `pickup_and_place()` 顺着读。每件物品先估计承托面和抓取偏差，再选落点，最后执行下降、松爪和撤手。
+
+### 想改现有行为
+
+| 想改什么 | 从哪里下手 | 具体改动与检查 |
+|---|---|---|
+| 训练轮数、随机种子、并行度 | [config.json](config.json) | `single_waves`、`feedback_waves`、`alignment_waves` 分别控制单次、闭环和额外对中 SAC。临时试跑可用 `--seeds 419 --workers 4`。 |
+| 托盘速度或运动规律 | [scenarios.py](sim/scenarios.py) 的 `schedule()`、`scenario()` | 主评测在 `fresh` 中设 `period`，周期越短速度越快。改运动曲线看 [rollout.py](sim/rollout.py) 的 `Station.rail()`，位置、速度和加速度要一致。 |
+| 推力方向、强度和持续时间 | [scenarios.py](sim/scenarios.py) 的 `TEST_FORCES` | 每段写成 `[开始秒数, 持续秒数, 沿轨力 N]`，从每次进入 `touch` 阶段计时。正负号决定方向，多段就写多组。训练时的随机推力另在 `scenario()` 中生成。 |
+| 相机延迟、丢帧或定位误差 | [scenarios.py](sim/scenarios.py)、[environment.py](sim/environment.py) | `scenario()` 设置延迟和丢帧率，`schedule()` 设置主评测的相机偏移。`PackageCell.capture()` 负责采样、像素抖动和延迟送达。 |
+| 托盘运动预测、塔顶定位或抓取偏差 | [vision.py](sim/vision.py) | 分别看 `PredictiveTrayMotion.update()`、`TopVision.surface()` 和 `TopVision.grip_offset()`。保留曝光时间检查和失测处理。 |
+| 落点偏了，或对中修正过强 | [registration.py](sim/registration.py) | `registration()` 判断料口标记是否可信，`prior()` 决定向中心修正多少，`decision()` 合成落点。分别比较 `m2_anchor`、`m2_center` 和 `m2_both`。 |
+| 下降太快、开爪太急或接触太硬 | [single.py](sim/single.py)、[policy.py](sim/policy.py) | 单次策略改 `decode_action()`。闭环策略在 `Servo.select()` 改动作范围，在 `Servo.step()` 改平滑、下降和开爪过程。底层力矩计算见 [control.py](sim/control.py) 的 `EncoderArm.torque()`。 |
+| SAC 学什么、怎样更新 | [single.py](sim/single.py)、[policy.py](sim/policy.py)、[registration.py](sim/registration.py) | 三套回报分别在 `reward_from()`、`reward_steps()`、`placement_reward()`。改采样和更新次数看 [train.py](sim/train.py)，改网络或损失看 [sac.py](sim/sac.py)。 |
+
+### 想增加新内容
+
+| 想加什么 | 需要一起改的地方 |
+|---|---|
+| 新包装或五件叠放 | 在 [model.py](sim/model.py) 的 `CATALOG` 填尺寸（mm）和质量（g），新形状再改 `package_model()` 或 `rings()`。改件数要同步修改 [scenarios.py](sim/scenarios.py) 的 `design()` 中组合长度和 `repeat=4`，重新检查训练与测试组合互斥。策略仍由图像判断料口是否为空。 |
+| 新的闭环观测 | 在 [policy.py](sim/policy.py) 的 `FeedbackPlacement.packet()` 取可测信号，在 `physical_features()` 做归一化。若输入长度变化，同步改 `OBS_DIM`，检查 M4 预留的最后三维。 |
+| 新的闭环动作 | 在 [policy.py](sim/policy.py) 同步修改 `ACTION_DIM`、`Servo.select()` 和 `Servo.step()`。增加维度时还要检查 [sac.py](sim/sac.py) 的 `SACLearner` 和 `ActorSnapshot`，目前只接受 1、3、6 维动作。 |
+| 新控制器或消融组 | 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 加入对照，在 [rollout.py](sim/rollout.py) 的 `rollout()` 接入控制器。纯规则方法还要加入 `RULES`，新闭环学习方法检查 [policy.py](sim/policy.py) 的 `MODES` 和 [train.py](sim/train.py) 的 `train()`。 |
+| 独立的 `--suite` 实验组 | 在 [main.py](main.py) 的 `arguments()` 增加选项，在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 指定测试集、方法和工况。使用 `fresh` 受扰工况时，保留 `m2_both` 作为配对参照，或同步修改 `paired()`。 |
+| 新评分指标 | 在 [scoring.py](sim/scoring.py) 记录物理量，在 [evaluate.py](sim/evaluate.py) 的 `evaluate()` 写入逐次结果。要汇总中位数和有效作业数，再把字段加入 `METRICS`。失测填 `None`，保留失败作业。 |
+
+下面两个例子可分别尝试，仓库默认配置保持不变。作业数按默认的三个种子计算。
+
+<details>
+<summary>例一 · 只把相机延迟从 100 ms 增到 150 ms，怎样排除摩擦和质量变化的影响？</summary>
+
+现有 `shift` 同时改变多项条件。可以从无推力的 `quiet` 派生一组 `delay150`，保留原来的主测试集。
+
+1. 在 [scenarios.py](sim/scenarios.py) 的 `TEST_FORCES` 中加入 `"delay150": []`。在 `scenario()` 的 `forces = TEST_FORCES[profile]` 后，仅当 `profile == "delay150"` 时设 `delay = 150`。
+2. 在 `schedule()` 生成 `fresh` 的循环中追加 `"delay150"`。保留 `PROFILES` 原样，避免把它并入主实验的受扰统计。
+3. 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 中把 `robustness` 的工况改成 `("quiet", "shift", "delay150")`。运行 `./run.sh --suite robustness`，在 `trials.csv` 中按相同的 `method`、`case`、`seed` 配对比较 `quiet` 和 `delay150`。
+4. 检查两组的包装顺序和物理参数，除了 `delay_ms` 应完全一致。单独加此例会新增 384 个作业，`all` 的总数由 5,280 变为 5,664。
+
+</details>
+
+<details>
+<summary>例二 · 增加“对中修正减半”的消融，怎样共用原来的 M2 权重？</summary>
+
+1. 在 [registration.py](sim/registration.py) 的 `OPTIONS` 加入 `"half"`。在 `decision()` 中给它单独一条分支，令 `action = 0.5 * prior(obs)`。保持视觉配准、最终限幅和原有 `both` 分支不变。
+2. 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 中，把 `"m2_half"` 加到 `ablation` 的方法列表。前缀 `m2` 让它与 `m2_both` 共用同一次训练的闭环策略。
+3. 运行 `./run.sh --suite ablation`，比较两组的成塔率、脱指偏差和滑移。在 `paired.csv` 中，`pp` 的方向是 `m2_both` 减去对照组，单位为百分点。
+4. 在 [test_registration.py](tests/test_registration.py) 的回放测试中加入 `"half"`，检查同一观测下配准量不变、对中动作减半。单独加此例会新增 288 个作业，`all` 总数变为 5,568。
+
+</details>
+
+**改完怎么检查**　运行 `.venv/bin/python -m unittest discover -s tests -q`。改输入或回报时，固定传感器记录，改变隐藏工况，确认策略输出和回报不变。增减实验组时，同步核对 [test_experiment.py](tests/test_experiment.py) 的作业数和配对断言。`--smoke` 每组只取首个工况，新增工况还要在正式运行的 `trials.csv` 中核对。
+
+## 来源
+
+模型来自 [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/main/franka_emika_panda)（[Apache 2.0](assets/franka_emika_panda/LICENSE)）。算法参考 [Haarnoja 等，Soft Actor-Critic，2018](https://proceedings.mlr.press/v80/haarnoja18b.html)。
