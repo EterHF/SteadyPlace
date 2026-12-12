@@ -103,9 +103,18 @@ P10 倒序后完全相同，保留在原 288 次主评测中。其余 135 对中
 
 [整塔规划](sim/balance.py) 根据可见轮廓、历史承托面和视觉估计的加速度，在 ±3 mm 内选择抗倾覆裕度较大的落点。轮廓不足时回退到原对中方式。[受限残差](sim/registration.py) 在允许范围内微调最多 1 mm，风险组将[评论家](sim/sac.py)高估的代价设为低估的三倍。两种残差都未稳定提升成塔率。
 
-[撤手后六周期](results/figures/withdrawal.png) 中，原主方案 245 次通过撤手检查，最终 165 次成功。运输实验在 `transport.csv` 中记录全部分支。筛选 `method=m2_both`、`mode=nominal` 和 `cause=transport_instability` 后，80 次失败中 28 次在归位或观察时已违反层间垂向间距判据（`lost_stage` 为 `inspect` 或 `observe`）。该时刻不一定是首次倾斜。`transport_summary.csv` 的 `eligible` 是通过撤手检查的作业数。
+[撤手后六周期](results/figures/withdrawal.png) 中，原主方案 245 次通过撤手检查，最终 165 次成功。要复盘其余 80 次，在运输实验生成的 `transport.csv` 中筛选 `method=m2_both`、`mode=nominal` 和 `cause=transport_instability`。其中 28 次在归位或观察时已违反层间垂向间距判据，51 次在验证期间首次违反，1 次始终满足间距判据但未通过验证。
 
-`./run.sh --suite all` 沿用原版 5,280 次评测，包含原主实验、`ablation`、`robustness`、`contact`、`mechanics` 和 `review`。新增实验按表独立运行，避免默认启动长时间扫描。[结果汇总](results/benchmark.csv) 列出作业和测量覆盖数。`paired.csv` 的 `pp` 为 `method` 减 `baseline`，按包装组合重采样。`test` 是早期工况，`fresh` 重新抽取顺序、物理参数和相机偏移，两者分开比较。历史闭环训练前 9 轮用 OSMesa，后续和正式评测用 EGL。当前默认全程 EGL，重训成绩可能有数值差异。
+### 补充数据
+
+| 数据 | 读表说明 |
+|---|---|
+| [154 组配对比较](results/paired.csv) | `pp` 为 `method` 减 `baseline` 的成塔率差，单位为百分点。按包装组合 `pair` 升序分组，重采样 10,000 次得到 95% 区间。 |
+| [12 组运输对照](results/transport_summary.csv) | 3 种方法 × 4 种轨迹。`eligible` 为通过撤手检查的作业数，`recovered` 和 `lost` 分别为相对原速新增和失去的成功次数。 |
+| [作业结果与失败原因](results/causes.csv) | `fresh` 受扰工况下 15 种方法共 4,320 次作业。83 行中包含 15 行 `success`，只看失败时排除这些行。 |
+| [80 例运输失稳复盘](results/instability.csv) | `first_bad_cycle` 为首次未通过验证的周期，`order_lost_s` 为首次违反间距判据的仿真时刻。该时刻不一定是首次倾斜，未违反时留空。 |
+
+`./run.sh --suite all` 沿用原版 5,280 次评测，包含原主实验、`ablation`、`robustness`、`contact`、`mechanics` 和 `review`。新增实验按表独立运行，避免默认启动长时间扫描。[结果汇总](results/benchmark.csv) 列出作业和测量覆盖数。`test` 是早期工况，`fresh` 重新抽取顺序、物理参数和相机偏移，两者分开比较。历史闭环训练前 9 轮用 OSMesa，后续和正式评测用 EGL。当前默认全程 EGL，重训成绩可能有数值差异。
 
 ## 观测边界与代码
 
@@ -118,7 +127,7 @@ run.sh · main.py · config.json   安装、入口与默认参数
 assets/                          Panda 模型、网格和许可证
 sim/                             场景、视觉、控制、SAC、训练和评分
 supplementary/                   工况、运输分叉、配对分析、规则控制和失败复盘
-results/                         benchmark.csv、orders.csv、videos/ 与 figures/
+results/                         主结果、顺序对照、补充数据、videos/ 与 figures/
 tests/                           观测、动作、回报和配对回归测试
 ```
 

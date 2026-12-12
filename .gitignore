@@ -74,6 +74,10 @@ secrets.*
 /results/*
 !/results/benchmark.csv
 !/results/orders.csv
+!/results/paired.csv
+!/results/transport_summary.csv
+!/results/causes.csv
+!/results/instability.csv
 !/results/videos/
 /results/videos/*
 !/results/videos/P04_drawn_pass.mp4
