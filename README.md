@@ -2,7 +2,9 @@
 
 Panda 机械臂从单件料口取出四件包装，在往复变速的托盘上叠放。包装从纸盒、茶叶罐、皂盒、调料罐和酸奶杯中抽取，允许重复。接近承托面和开爪时，腕部可能受到沿轨推力。**撤手后，整塔还要稳定运行 6 个周期。**
 
-[仿真视频](results/videos) · [实验图](results/figures) · [汇总数据](results/benchmark.csv)
+[实验指南与方法速查](EXPERIMENTS.md) · [仿真视频](results/videos) · [实验图](results/figures) · [汇总数据](results/benchmark.csv)
+
+拿到 CSV 后，先用 [方法速查](EXPERIMENTS.md#方法速查) 查 `method` 的输入、动作和对照组。准备 PPT 可直接看 [课堂汇报](EXPERIMENTS.md#课堂汇报) 中的数字、图表与视频。
 
 ## 从零运行
 
@@ -124,6 +126,7 @@ P10 倒序后完全相同，保留在原 288 次主评测中。其余 135 对中
 
 ```text
 run.sh · main.py · config.json   安装、入口与默认参数
+EXPERIMENTS.md                   方法对照、复现步骤、结果解读与汇报素材
 assets/                          Panda 模型、网格和许可证
 sim/                             场景、视觉、控制、SAC、训练和评分
 supplementary/                   工况、运输分叉、配对分析、规则控制和失败复盘
