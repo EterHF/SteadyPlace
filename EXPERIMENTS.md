@@ -12,7 +12,7 @@
 | 一 · 同预算对照 | `fresh / disturbed` | 闭环 `m2_both` → 单次 `matched_both` | 57.3% (165/288) → 58.3% (168/288) | +1.04 个百分点，95% 区间 [−3.82, 6.25] | 单次决策多成功 3 单，尚不能确定谁更优。 | [配对表](results/paired.csv) · `./run.sh --suite matched` |
 | **二 · 何时重看** | `vision / delay_200` | 常规观察 `m2_both` → 主动复查 `m2_active` | 0.0% (0/96) → **59.4% (57/96)** | **+59.38 个百分点**，工时 11.10 → 28.32 s | 200 ms 延迟下原方案提前停止，补看让机械臂有机会完成放置。 | [视觉对照](results/figures/vision.png) · `./run.sh --suite vision` |
 
-[方法速查](#方法速查) · [主要实验](#主要实验结果) · [次要与负向结果](#次要探索与负向结果) · [复现命令](#从零复现) · [课堂汇报](#课堂汇报)
+[方法速查](#方法速查) · [主要实验](#主要实验结果) · [次要与负向结果](#次要探索与负向结果) · [复现命令](#从零复现) · [课堂汇报](#课堂汇报) · [配置](README.md#快速上手与配置) · [代码入口](README.md#仓库结构与代码交接)
 
 **工位边界**　固定单目相机拍摄带标记的工位和包装，分辨率为 960 × 600。主工况延迟 100 ms，沿轨偏移在 ±8 mm 内。只用已送达的图像和曝光时间估计托盘运动、承托面和抓取偏差，超过 0.4 s 没有有效运动观测时停止跟踪。关节编码器、时钟和已发指令以 500 Hz 同步，由标称模型计算末端运动。每件调用同一策略，层号、库存、物体身份和仿真真值均不进入决策或回报。[观测约束](AGENTS.md) · [视觉估计](sim/vision.py)
 
@@ -251,6 +251,17 @@ $$
 | 次 C · 推力 | [benchmark](results/benchmark.csv) · `timing`，如 `open_2.4_pos` | [时机热力图](results/figures/timing.png) | `./run.sh --suite timing` |
 | 综合扰动对照 | [benchmark](results/benchmark.csv) · `fresh / quiet` 与 `fresh / shift` | 四种基线见汇总表 | `./run.sh --suite robustness` |
 | 原版合集 | [benchmark](results/benchmark.csv) · `fresh` 和 `test` 中的原版组 | 主实验、`ablation`、`robustness`、`contact`、`mechanics`、`review` | `./run.sh --suite all` |
+
+### 补充数据怎么筛选
+
+先在 [benchmark.csv](results/benchmark.csv) 确认 `split + condition + method`，再按问题查下表。包装顺序单独看 [orders.csv](results/orders.csv)，`drawn_only` 和 `reverse_only` 分别统计只有原序或只有逆序成功的配对数。
+
+| 要查什么 | 文件与范围 | 如何读 |
+|---|---|---|
+| 两种方法差多少 | [paired.csv](results/paired.csv) · 154 组对照 | `pp` 为 `method` 减 `baseline`，`lower95` 和 `upper95` 为区间端点。`pairs` 统计配对数，`bags` 统计重采样的包装组合数。 |
+| 改变运输轨迹挽回了几次 | [transport_summary.csv](results/transport_summary.csv) · 3 种方法 × 4 条轨迹 | 按 `method` 和 `mode` 筛选。`jobs` 为整单分母，`eligible` 为通过撤手检查的作业数。`recovered` 和 `lost` 分别是相对原速新增和失去的成功次数。 |
+| 作业在哪一步失败 | [causes.csv](results/causes.csv) · `fresh / disturbed` 的 15 种方法，共 4,320 次作业 | 每行按 `method + cause` 汇总 `jobs`。只看失败时排除 `cause=success`，计算失败率时分母仍含成功作业。 |
+| 撤手后何时失稳 | [instability.csv](results/instability.csv) · `m2_both` 的 80 次运输失败 | `first_bad_cycle` 是首次未通过验证的周期。`order_lost_s` 是首次违反层间间距判据的时刻，`lost_stage` 是当时阶段。未违反时，时刻留空。 |
 
 ### 课堂汇报
 
