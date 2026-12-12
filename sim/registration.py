@@ -10,7 +10,14 @@ from sim.single import ResidualPlacement, _sample_slots, optical_fit
 
 LIMIT = 0.003
 OBS = 10
-OPTIONS = ("anchor", "center", "both", "learned")
+RESIDUALS = ("residual", "risk")
+BALANCED = ("balance", "guard", *RESIDUALS)
+OPTIONS = ("anchor", "center", "both", "learned", "active", *BALANCED)
+BALANCE_OBS = OBS + 5
+
+
+def zero_residual(obs):
+    return np.zeros(1, dtype=np.float32)
 
 
 def registration(readings):
@@ -82,7 +89,8 @@ def decision(packet, option, actor=None, rng=None):
     correction = bias if used else 0.0
     obs = features(packet)
     action = np.zeros(1, dtype=np.float32)
-    if option in ("center", "both"):
+    physics = None
+    if option in ("center", "both", "active"):
         action = prior(obs)
     elif option == "learned":
         if actor is None and rng is None:
@@ -92,7 +100,26 @@ def decision(packet, option, actor=None, rng=None):
             if actor is None
             else actor.act(obs, prior(obs), rng)
         )
-    target = np.clip(packet["y"] - packet["grip"] - correction + LIMIT * float(action[0]), -0.018, 0.018)
+    offset = LIMIT * float(action[0])
+    if option in BALANCED:
+        from sim.balance import plan
+
+        physics = plan(packet, LIMIT * float(prior(obs)[0]), correction)
+        offset = physics["offset"]
+        if option in RESIDUALS:
+            if actor is None and rng is None:
+                raise ValueError("Residual evaluation requires a trained actor")
+            margin = physics["margin"]
+            extra = [offset / LIMIT, (margin or 0.0) / 0.020, margin is not None,
+                     physics["confidence"], physics["residual"] / 0.001]
+            obs = np.clip(np.r_[obs, extra], -1.0, 1.0).astype(np.float32)
+            # The action is a fraction of the observable remaining clearance.
+            action = (rng.uniform(-1.0, 1.0, 1).astype(np.float32) if actor is None
+                      else actor.act(obs, zero_residual(obs), rng))
+            offset += physics["residual"] * float(action[0])
+        else:
+            action = np.array([offset / LIMIT], dtype=np.float32)
+    target = np.clip(packet["y"] - packet["grip"] - correction + offset, -0.018, 0.018)
     return dict(
         packet=packet,
         observation=obs.tolist(),
@@ -101,6 +128,8 @@ def decision(packet, option, actor=None, rng=None):
         used=used,
         correction=correction,
         target=float(target),
+        physics=physics,
+        offset_m=offset,
     )
 
 
@@ -111,6 +140,7 @@ class Guidance:
         self.option, self.actor = option, actor
         self.rng = np.random.default_rng(exploration) if exploration is not None else None
         self.calls = []
+        self.rechecks = 0
 
     def wrap(self, policy):
         cls = {FeedbackPlacement: GuidedFeedback, ResidualPlacement: GuidedSingle}[policy.func]
@@ -131,11 +161,27 @@ class Guidance:
 class Alignment:
     def __init__(self, port, *, guide, **kwargs):
         self.guide = guide
+        self.active_view = guide.option in ("active", "guard")
+        if guide.option in BALANCED:
+            from sim.balance import BalanceMemory
+
+            self.memory = BalanceMemory()
+        else:
+            self.memory = None
         super().__init__(port, **kwargs)
+
+    def pickup_and_place(self):
+        try:
+            return super().pickup_and_place()
+        finally:
+            self.guide.rechecks = self.rechecks
 
     def alignment(self, vision, support, now, grip, available):
         xy = super().alignment(vision, support, now, grip, available)
-        call = self.guide.select(witness(vision, support, now, grip, available))
+        packet = witness(vision, support, now, grip, available)
+        if self.memory is not None:
+            packet["balance"] = self.memory.observe(vision, now, support, self.base, self.rim)
+        call = self.guide.select(packet)
         self.registration = call["correction"]
         xy[1] = call["target"]
         return xy

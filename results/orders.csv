@@ -1,0 +1,17 @@
+pair,bottom_to_top,kinds,order_changed,jobs_per_order,drawn_success,reverse_success,drawn_only,reverse_only
+P00,yogurt_cup > yogurt_cup > yogurt_cup > carton,2,True,9,9,5,4,0
+P01,yogurt_cup > carton > tin > soap_case,4,True,9,0,4,0,4
+P02,yogurt_cup > carton > yogurt_cup > carton,2,True,9,0,0,0,0
+P03,soap_case > spice_jar > carton > yogurt_cup,4,True,9,2,0,2,0
+P04,tin > spice_jar > carton > spice_jar,3,True,9,7,0,7,0
+P05,yogurt_cup > spice_jar > carton > yogurt_cup,3,True,9,8,0,8,0
+P06,spice_jar > tin > carton > tin,3,True,9,9,9,0,0
+P07,carton > carton > spice_jar > spice_jar,2,True,9,0,3,0,3
+P08,tin > carton > carton > carton,2,True,9,9,8,1,0
+P09,soap_case > spice_jar > tin > yogurt_cup,4,True,9,6,8,1,3
+P10,spice_jar > tin > tin > spice_jar,2,False,9,9,9,0,0
+P11,spice_jar > spice_jar > spice_jar > soap_case,2,True,9,7,9,0,2
+P12,spice_jar > yogurt_cup > tin > spice_jar,3,True,9,9,9,0,0
+P13,carton > yogurt_cup > spice_jar > carton,3,True,9,3,0,3,0
+P14,carton > carton > soap_case > tin,3,True,9,5,9,0,4
+P15,yogurt_cup > carton > tin > tin,3,True,9,0,9,0,9

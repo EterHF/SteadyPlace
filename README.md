@@ -2,6 +2,8 @@
 
 Panda 机械臂从单件料口取出四件包装，在往复变速的托盘上叠放。包装从纸盒、茶叶罐、皂盒、调料罐和酸奶杯中抽取，允许重复。接近承托面和开爪时，腕部可能受到沿轨推力。**撤手后，整塔还要稳定运行 6 个周期。**
 
+[仿真视频](results/videos) · [实验图](results/figures) · [汇总数据](results/benchmark.csv)
+
 ## 从零运行
 
 需要 Linux x86-64、Python 3.11（含 `venv`）和支持 EGL 的图形驱动。首次运行需要联网安装依赖。机械臂模型已随仓库提供，场景由代码生成，无需准备数据或权重。
@@ -14,11 +16,15 @@ cd SteadyPlace
 
 `./run.sh` 创建并使用 `.venv`，安装 [四项依赖](requirements.txt)，从头训练两套策略，完成 1,152 次主评测。快速检查用 `./run.sh --smoke`，它用第一个种子、少量真实作业完成训练更新和四种方法的评测。**冒烟成绩不代表正式性能。**
 
+第二条主线用 `./run.sh --suite vision`，从头训练闭环 SAC，比较相机延迟、丢帧和标定偏差下的主动复查。加 `--smoke` 可快速测试 200 ms 延迟工况。
+
 - 已安装依赖可直接用 `python main.py`。用 `python main.py --help` 查看参数，`python -m unittest discover -s tests -q` 运行测试。
 - [config.json](config.json) 默认使用种子 419、793、1259 和 4 个渲染进程。单次 SAC 每种子训练 64 轮 × 12 个作业，闭环 SAC 训练 32 轮 × 8 个作业。可用 `--workers 8 --devices 0 1` 指定并行度和 EGL 设备。SAC 在 CPU 上更新。
-- 每次运行在 `runs/<实验名>/<时间>/` 生成参数、策略、逐次记录 `trials.csv` 和汇总 `summary.csv`。完整主实验另有配对比较 `paired.csv`。结果互相独立，默认不读取旧输出。
+- 每次运行在 `runs/<实验名>/<时间>/` 生成参数、策略、逐次记录 `trials.csv` 和汇总 `summary.csv`。完整主实验另有配对比较 `paired.csv`。默认各次独立训练。已有完整主实验结果时，可给其他命令加 `--weights runs/main/<时间>`，复用相同种子的单次和闭环 SAC。新策略仍需训练，勿用冒烟权重报告成绩。
 
 ## 主实验
+
+### 四件混合包装的在线叠放
 
 物品脱指后即使几乎没滑动，也可能已经偏离托盘中心。连续几件偏向同侧，整塔就容易在下一次加速时倒下。
 
@@ -39,17 +45,67 @@ cd SteadyPlace
 
 **评分口径**　四件都要抓起、抬升超过 65 mm 并在撤手时得到支撑。后续每个周期至少 99% 的采样点保持完整承托链，顺序不变，机械臂不再碰塔。视觉中断计入失败。偏差取脱指时沿轨中心差，滑移取其后 0.2 s 内最大相对位移，冲击取首触后 0.1 s 内峰值力。三项均先取作业内最大绝对值，再报有效作业中位数。用时不含验证周期。
 
+### 不同物品和排列顺序
+
+`./run.sh` 同时生成 [orders.csv](results/orders.csv)，见 [16 组顺序对比](results/figures/orders.png)。`bottom_to_top` 从底往顶读，`drawn_only` 和 `reverse_only` 统计同一扰动、同一种子下只有该顺序成功的次数。每种顺序各测 9 次。
+
+| 四件中有几种物品 | 组合数 | 主方案成塔 | 一个实例，按原序从底往顶 | 原序 / 逆序成功 |
+|---|---:|---:|---|---:|
+| 2 种 | 6 | 68/108 | P07 纸盒、纸盒、调料罐、调料罐 | 0/9 · 3/9 |
+| 3 种 | 7 | 77/126 | P15 酸奶杯、纸盒、茶叶罐、茶叶罐 | 0/9 · 9/9 |
+| 4 种 | 3 | 20/54 | P09 皂盒、调料罐、茶叶罐、酸奶杯 | 6/9 · 8/9 |
+
+P10 倒序后完全相同，保留在原 288 次主评测中。其余 135 对中，51 对改变了成败。P15 逆序后从 0/9 提高到 9/9，P04 却从 7/9 降到 0/9。这批实验没有全同物品对照，不能单独判断物品种类数的影响。
+
+下表视频均为主方案在正向持续推力下的原速回放，训练种子为 793。文件名中 `drawn` 表示原序，`reverse` 表示逆序，`pass` 和 `fail` 表示六周期验证结果。
+
+| 组合 | 原序 | 逆序 |
+|---|---|---|
+| P15 | [失败](results/videos/P15_drawn_fail.mp4) | [通过](results/videos/P15_reverse_pass.mp4) |
+| P04 | [通过](results/videos/P04_drawn_pass.mp4) | [失败](results/videos/P04_reverse_fail.mp4) |
+| P07 | [失败](results/videos/P07_drawn_fail.mp4) | [失败](results/videos/P07_reverse_fail.mp4) |
+
+### 视觉延迟和丢帧下的主动复查
+
+`./run.sh --suite vision` 比较原主方案与 `m2_active`，两者共用闭环权重和传感器。料口状态不清时，主动复查最多再看 3 帧。承托面观测过期时，机械臂在安全高度侧移 65 mm 再返回。复查后仍无有效观测就停止，等待时间计入工时。
+
+| 工况 | 原主方案 | 主动复查 |
+|---|---:|---:|
+| 基准 / 延迟 150 ms / 延迟 200 ms | 52 / 53 / 0 | 52 / 55 / **57** |
+| 丢帧 1.5% / 5% | 36 / 36 | **55 / 52** |
+| 无相机偏移 / 偏移 ±12 mm | 55 / 25 | 55 / 25 |
+| 视觉、运动和负载等同时变化 | 20 | **44** |
+
+每格按工况列成功次数，每个工况各 96 次。[八组对比图](results/figures/vision.png) 中合计 277/768 → 395/768，新增 118 次成功，原有成功全部保留。200 ms 时原方案 94 次因承托面观测过期、2 次因不可见提前停止。主动复查的用时中位数为 28.32 s，正常工况为 27.50 s。重复观察对固定标定偏差没有改善。
+
 ## 补充实验
 
-| 目的与改动 | 从零运行 | 历史结果 |
+| 目的与改动 | 从零运行 | 主要结果 |
 |---|---|---|
-| 分开检验配准、对中和额外一维 SAC | `./run.sh --suite ablation` | 仅配准 53.5%，仅对中 51.0%，学习修正 50.7%，配准加解析对中 57.3% |
-| 检验延迟、丢帧、低摩擦、质量及重心变化 | `./run.sh --suite robustness` | 主方案无推力时 52/96，组合变化时 20/96，不能单独归因于延迟 |
+| 单次 / 闭环 SAC × 视觉配准 × 整塔对中 | `./run.sh --suite factorial` | 每种 288 次，八组消融见下表 |
+| 原消融，额外学习一维落点修正 | `./run.sh --suite ablation` | 学习修正 50.7%，配准加解析对中 57.3% |
+| 单次和闭环 SAC 匹配训练工况、256 个作业和 12,288 次更新 | `./run.sh --suite matched` | 单次加配准对中 58.3%，闭环 57.3%。决策频率、样本数和回报仍不同 |
+| 主动复查、整塔规划、两者组合、受限残差和风险敏感 SAC | `./run.sh --suite stability` | 依次为 58.3%、57.6%、58.7%、57.6%、56.3%。联合方案比原主方案多成功 4 次，95% 区间为 −0.7 至 +3.5 个百分点 |
+| 从同一归位后状态分出四种运输轨迹 | `./run.sh --suite transport` | 原主方案通过撤手检查的 245 次中，0.8 倍、原速、1.2 倍和非周期变速各通过 174、165、76、93 次 |
+| 每件施加一次 120 ms 推力，改变时机、方向和强度 | `./run.sh --suite timing` | [扰动热力图](results/figures/timing.png) 中未见强度与成塔率的单调关系，时窗从 `touch` 指令开始计时 |
+| 同一控制器连续放 2～6 件，统一用三次变向脉冲 | `./run.sh --suite height` | [件数对比](results/figures/height.png) 中主方案各通过 91、77、53、26、7 次，每组 96 次。六件时 51 次因视觉问题停止 |
+| 延迟、丢帧、低摩擦、质量与重心同时变化 | `./run.sh --suite robustness` | 主方案无推力 52/96，组合变化 20/96 |
 | 固定分段下降与柔顺、速度联合反馈 | `./run.sh --suite contact` | 早期测试集上 44/96 和 47/96 |
-| 闭环依次增加能量、动力学残差、支撑裕度和短时预测，另测接近后冻结动作 | `./run.sh --suite mechanics` | 普通闭环 46.5%，M1 至 M4 分别为 44.8%、45.1%、44.1%、42.0%，未见稳定提升 |
-| 复盘单次 SAC 和 M2 成败相反的作业 | `./run.sh --suite review` | 36 次仅单次成功，14 次仅 M2 成功。前 36 次中有 26 次 M2 滑移更小，仍然倒塔或未完成 |
+| 闭环增加能量、动力学残差、支撑裕度和预测，另测接近后冻结动作 | `./run.sh --suite mechanics` | 普通闭环 46.5%，M1 至 M4 分别为 44.8%、45.1%、44.1%、42.0% |
+| 复盘单次 SAC 和 M2 成败相反的作业 | `./run.sh --suite review` | 36 次仅单次成功，其中 26 次 M2 滑移更小，仍然失败 |
 
-`./run.sh --suite all` 共享训练结果并去重，覆盖全部 5,280 次评测。[历史汇总](results/benchmark.csv) 同时列出作业数和各项有效测量数。`test` 是早期工况，`fresh` 重新抽取顺序、物理参数和相机偏移，两个测试集分开比较。历史闭环训练前 9 轮用 OSMesa，之后和正式评测用 EGL。当前默认全程 EGL，渲染和数值差异可能改变重训成绩。
+**[八组消融](results/figures/factorial.png)**　下表为六周期成功次数。每格 288 次，各行内共用同一套策略权重。
+
+| 策略 | 不加修正 | 仅配准 | 仅对中 | 配准和对中 |
+|---|---:|---:|---:|---:|
+| 单次 SAC | 128 | 159 | 147 | 162 |
+| 闭环 SAC | 122 | 154 | 147 | 165 |
+
+[整塔规划](sim/balance.py) 根据可见轮廓、历史承托面和视觉估计的加速度，在 ±3 mm 内选择抗倾覆裕度较大的落点。轮廓不足时回退到原对中方式。[受限残差](sim/registration.py) 在允许范围内微调最多 1 mm，风险组将[评论家](sim/sac.py)高估的代价设为低估的三倍。两种残差都未稳定提升成塔率。
+
+[撤手后六周期](results/figures/withdrawal.png) 中，原主方案 245 次通过撤手检查，最终 165 次成功。运输实验在 `transport.csv` 中记录全部分支。筛选 `method=m2_both`、`mode=nominal` 和 `cause=transport_instability` 后，80 次失败中 28 次在归位或观察时已违反层间垂向间距判据（`lost_stage` 为 `inspect` 或 `observe`）。该时刻不一定是首次倾斜。`transport_summary.csv` 的 `eligible` 是通过撤手检查的作业数。
+
+`./run.sh --suite all` 沿用原版 5,280 次评测，包含原主实验、`ablation`、`robustness`、`contact`、`mechanics` 和 `review`。新增实验按表独立运行，避免默认启动长时间扫描。[结果汇总](results/benchmark.csv) 列出作业和测量覆盖数。`paired.csv` 的 `pp` 为 `method` 减 `baseline`，按包装组合重采样。`test` 是早期工况，`fresh` 重新抽取顺序、物理参数和相机偏移，两者分开比较。历史闭环训练前 9 轮用 OSMesa，后续和正式评测用 EGL。当前默认全程 EGL，重训成绩可能有数值差异。
 
 ## 观测边界与代码
 
@@ -61,8 +117,8 @@ cd SteadyPlace
 run.sh · main.py · config.json   安装、入口与默认参数
 assets/                          Panda 模型、网格和许可证
 sim/                             场景、视觉、控制、SAC、训练和评分
-supplementary/                   规则控制、短时预测和失败复盘
-results/benchmark.csv            历史汇总
+supplementary/                   工况、运输分叉、配对分析、规则控制和失败复盘
+results/                         benchmark.csv、orders.csv、videos/ 与 figures/
 tests/                           观测、动作、回报和配对回归测试
 ```
 
@@ -87,7 +143,9 @@ tests/                           观测、动作、回报和配对回归测试
 
 | 想加什么 | 需要一起改的地方 |
 |---|---|
-| 新包装或五件叠放 | 在 [model.py](sim/model.py) 的 `CATALOG` 填尺寸（mm）和质量（g），新形状再改 `package_model()` 或 `rings()`。改件数要同步修改 [scenarios.py](sim/scenarios.py) 的 `design()` 中组合长度和 `repeat=4`，重新检查训练与测试组合互斥。策略仍由图像判断料口是否为空。 |
+| 更换物品或改变件数 | [model.py](sim/model.py) 的 `CATALOG` 记录尺寸和质量，新形状还要改 `package_model()` 或 `rings()`。只测件数用 `--suite height`，改 [conditions.py](supplementary/conditions.py) 的 `height_cases()`。改训练组合时再调整 `design()` 并检查训练与测试集合互斥。 |
+| 物品顺序对比 | [scenarios.py](sim/scenarios.py) 的 `schedule()` 生成原序、逆序，实验结束后由 [review.py](supplementary/review.py) 的 `order_results()` 配对。物品列表不能进入策略。 |
+| 主动复查和抗倾覆 | [placement.py](sim/placement.py) 的 `inspect_feeder()`、`inspect_support()` 控制补看和侧移。[balance.py](sim/balance.py) 的 `plan()` 选择落点，`_margins()` 计算各接触面的稳定裕度。 |
 | 新的闭环观测 | 在 [policy.py](sim/policy.py) 的 `FeedbackPlacement.packet()` 取可测信号，在 `physical_features()` 做归一化。若输入长度变化，同步改 `OBS_DIM`，检查 M4 预留的最后三维。 |
 | 新的闭环动作 | 在 [policy.py](sim/policy.py) 同步修改 `ACTION_DIM`、`Servo.select()` 和 `Servo.step()`。增加维度时还要检查 [sac.py](sim/sac.py) 的 `SACLearner` 和 `ActorSnapshot`，目前只接受 1、3、6 维动作。 |
 | 新控制器或消融组 | 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 加入对照，在 [rollout.py](sim/rollout.py) 的 `rollout()` 接入控制器。纯规则方法还要加入 `RULES`，新闭环学习方法检查 [policy.py](sim/policy.py) 的 `MODES` 和 [train.py](sim/train.py) 的 `train()`。 |
@@ -97,14 +155,11 @@ tests/                           观测、动作、回报和配对回归测试
 下面两个例子可分别尝试，仓库默认配置保持不变。作业数按默认的三个种子计算。
 
 <details>
-<summary>例一 · 只把相机延迟从 100 ms 增到 150 ms，怎样排除摩擦和质量变化的影响？</summary>
+<summary>例一 · 单独增加 250 ms 相机延迟，如何与 100 ms 基准配对？</summary>
 
-现有 `shift` 同时改变多项条件。可以从无推力的 `quiet` 派生一组 `delay150`，保留原来的主测试集。
-
-1. 在 [scenarios.py](sim/scenarios.py) 的 `TEST_FORCES` 中加入 `"delay150": []`。在 `scenario()` 的 `forces = TEST_FORCES[profile]` 后，仅当 `profile == "delay150"` 时设 `delay = 150`。
-2. 在 `schedule()` 生成 `fresh` 的循环中追加 `"delay150"`。保留 `PROFILES` 原样，避免把它并入主实验的受扰统计。
-3. 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 中把 `robustness` 的工况改成 `("quiet", "shift", "delay150")`。运行 `./run.sh --suite robustness`，在 `trials.csv` 中按相同的 `method`、`case`、`seed` 配对比较 `quiet` 和 `delay150`。
-4. 检查两组的包装顺序和物理参数，除了 `delay_ms` 应完全一致。单独加此例会新增 384 个作业，`all` 的总数由 5,280 变为 5,664。
+1. 在 [conditions.py](supplementary/conditions.py) 的 `vision_cases()` 中把 `(150, 200)` 改为 `(150, 200, 250)`。保留从 `quiet` 复制的工况，仅改变 `delay_ms`。
+2. 运行 `./run.sh --suite vision`，在 `paired.csv` 中比较 `delay_250` 和 `quiet`，再比较同一延迟下的两种方法。
+3. 该改动会增加 192 次作业。同步更新 [test_experiment.py](tests/test_experiment.py) 的数量和 [test_conditions.py](tests/test_conditions.py) 的相机工况检查。
 
 </details>
 
@@ -112,13 +167,13 @@ tests/                           观测、动作、回报和配对回归测试
 <summary>例二 · 增加“对中修正减半”的消融，怎样共用原来的 M2 权重？</summary>
 
 1. 在 [registration.py](sim/registration.py) 的 `OPTIONS` 加入 `"half"`。在 `decision()` 中给它单独一条分支，令 `action = 0.5 * prior(obs)`。保持视觉配准、最终限幅和原有 `both` 分支不变。
-2. 在 [evaluate.py](sim/evaluate.py) 的 `comparisons()` 中，把 `"m2_half"` 加到 `ablation` 的方法列表。前缀 `m2` 让它与 `m2_both` 共用同一次训练的闭环策略。
+2. 把 `"m2_half"` 加到 [evaluate.py](sim/evaluate.py) 顶部的 `ABLATION`，`comparisons()` 会自动包含这组对照。前缀 `m2` 让它与 `m2_both` 共用同一次训练的闭环策略。
 3. 运行 `./run.sh --suite ablation`，比较两组的成塔率、脱指偏差和滑移。在 `paired.csv` 中，`pp` 的方向是 `m2_both` 减去对照组，单位为百分点。
 4. 在 [test_registration.py](tests/test_registration.py) 的回放测试中加入 `"half"`，检查同一观测下配准量不变、对中动作减半。单独加此例会新增 288 个作业，`all` 总数变为 5,568。
 
 </details>
 
-**改完怎么检查**　运行 `.venv/bin/python -m unittest discover -s tests -q`。改输入或回报时，固定传感器记录，改变隐藏工况，确认策略输出和回报不变。增减实验组时，同步核对 [test_experiment.py](tests/test_experiment.py) 的作业数和配对断言。`--smoke` 每组只取首个工况，新增工况还要在正式运行的 `trials.csv` 中核对。
+**改完怎么检查**　运行 `.venv/bin/python -m unittest discover -s tests -q`。改输入或回报时，固定传感器记录，改变隐藏工况，确认策略输出和回报不变。增减实验组时，同步核对 [test_experiment.py](tests/test_experiment.py) 的作业数和配对断言。`--smoke` 每组只取一个工况，新增工况还要在正式运行的 `trials.csv` 中核对。
 
 ## 来源
 

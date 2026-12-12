@@ -1,8 +1,40 @@
-"""Post-hoc geometric diagnostics, kept outside observations, rewards and decisions."""
+"""Post-hoc diagnostics, kept outside observations, rewards and decisions."""
+
+from collections import defaultdict
 
 import numpy as np
 
 from sim.model import CATALOG
+
+
+def order_results(rows, fresh):
+    """Compare the two orders for the same bag, disturbance and seed after evaluation."""
+    from sim.scenarios import PROFILES
+
+    items = {}
+    for case in fresh:
+        job = case["job"]
+        items[job["pair"], job["key"].rsplit("_", 1)[-1]] = job["items"]
+    groups = defaultdict(dict)
+    for row in rows:
+        if row["split"] != "fresh" or row["method"] != "m2_both" or row["profile"] not in PROFILES[1:]:
+            continue
+        order = row["case"].rsplit("_", 1)[-1]
+        groups[row["pair"], order][row["profile"], row["seed"]] = int(row["six"])
+    for pair in sorted({p for p, _ in groups}):
+        drawn, reverse = groups[pair, "drawn"], groups[pair, "reverse"]
+        if drawn.keys() != reverse.keys():
+            raise ValueError(f"Missing order comparison for {pair}")
+        order = items[pair, "drawn"]
+        if order[::-1] != items[pair, "reverse"]:
+            raise ValueError(f"Order mismatch for {pair}")
+        yield dict(
+            pair=pair, bottom_to_top=" > ".join(order), kinds=len(set(order)),
+            order_changed=order != order[::-1], jobs_per_order=len(drawn),
+            drawn_success=sum(drawn.values()), reverse_success=sum(reverse.values()),
+            drawn_only=sum(drawn[k] > reverse[k] for k in drawn),
+            reverse_only=sum(reverse[k] > drawn[k] for k in drawn),
+        )
 
 
 def support_snapshot(cell):

@@ -17,6 +17,8 @@ class ScoredContactCell(PackageCell):
         self.release_scores = []
         self.active = None
         self.attempts = []
+        self.watch_return = False
+        self.lost_stage = None
 
     def move_to(self, stage, *args, **kwargs):
         super().move_to(stage, *args, **kwargs)
@@ -60,6 +62,11 @@ class ScoredContactCell(PackageCell):
         return float(upper[1] - lower[1])
 
     def begin_measure(self, stage):
+        if self.watch_return and stage == "inspect":
+            # Reset on each return. Only the final return is kept for post-hoc analysis.
+            self.lost_stage = None
+            self.order_ids = [self.blocks[i] for i in self.sequence]
+            self.min_gap = self.order_clearance()
         if stage == "grip" and self.loaded is not None:
             self.active = self.loaded
             self.attempts.append(
@@ -78,6 +85,9 @@ class ScoredContactCell(PackageCell):
             self.release_scores[-1]["held_at_open"] = self.finger_contact()
 
     def score_motion(self, stage):
+        if self.watch_return and stage in ("inspect", "observe") and self.lost_stage is None:
+            if np.any(np.diff(self.data.xpos[self.order_ids, 2]) <= self.min_gap):
+                self.lost_stage = stage
         if self.active is None:
             return
         self.score_attempt(stage)
@@ -147,22 +157,27 @@ class ScoredContactCell(PackageCell):
             if stage == "retract":
                 m["supported"] = bool(self.normal(self.cubes[i], below) > 0.05)
 
-    def verify(self):
+    def verify(self, *, windows=None, trace=None):
         """Six complete tray cycles after the robot parks. No further decisions are made."""
         ids = [self.blocks[i] for i in self.sequence]
         expected = [self.cubes[i] for i in self.sequence]
         pairs = {tuple(sorted((g, h))) for g, h in zip(expected, [self.supports[0], *expected[:-1]])}
         min_separation = self.order_clearance()
-        ticks = round(self.period / self.dt)
+        if windows is None:
+            windows = [round(self.period / self.dt)] * 6
         self.stage = "verify"
         stable = True
-        for _ in range(6):
+        for ticks in windows:
             hits = 0
             for _ in range(ticks):
                 effort = self.arm.torque(INSPECT, np.zeros(3), np.zeros(3), 0.0, 0.0, 0.0, 0.0, 1000.0)
                 self.apply_actuators(effort, self.deliver_gripper(OPEN))
+                if trace is not None:
+                    trace["velocities"].append(self.tray_velocity)
                 if not np.all(np.diff(self.data.xpos[ids, 2]) > min_separation):
                     stable = False
+                    if self.lost_stage is None:
+                        self.lost_stage = "verify"
                 contacts = set()
                 for k, c in enumerate(self.data.contact):
                     pair = tuple(sorted((int(c.geom1), int(c.geom2))))
@@ -176,10 +191,13 @@ class ScoredContactCell(PackageCell):
                         stable = False
                 hits += len(contacts) == len(pairs)
             stable = stable and hits / ticks >= 0.99
+            if trace is not None:
+                trace["cycles"].append((hits / ticks, stable))
         return stable
 
 
-def paired_transport(cell, controller):
+def paired_transport(cell, controller, *, transport=False):
+    cell.watch_return = transport
     port = cell.sensor_port()
     events, stop, work = controller(port)
     delivered, exposures = cell.accepted, cell.tick
@@ -195,8 +213,7 @@ def paired_transport(cell, controller):
     issued = stop == "visible_empty" and len(attempts) == len(events) == n
     lifted = all(a["grasped"] and a["lift_mm"] > 65 for a in attempts)
     supported = all(a["supported"] for a in attempts)
-    valid = issued and lifted and supported
-    stable = cell.verify()
+    valid = issued and complete and lifted and supported
     peaks = [a["actual_peak_n"] for a in attempts if a["actual_peak_n"] is not None]
     if stop != "visible_empty":
         cause = stop
@@ -206,18 +223,24 @@ def paired_transport(cell, controller):
         cause = "grasp_or_lift"
     elif not supported:
         cause = "unsupported_at_withdrawal"
-    elif not stable:
-        cause = "transport_instability"
     else:
-        cause = "success"
-    return dict(
-        six=bool(valid and stable),
+        cause = None
+    result = dict(
         work_s=work,
         attempts=len(attempts),
-        cause=cause,
         peak_n=max(peaks, default=None),
         events=events,
         peak_count=len(peaks),
         delivered=delivered,
         exposures=exposures,
     )
+    if transport:
+        from supplementary.transport import verify_branches
+
+        result["transport"] = verify_branches(cell, cause)
+        stable = result["transport"]["nominal"]["transport_six"]
+    else:
+        stable = cell.verify()
+    result["six"] = bool(valid and stable)
+    result["cause"] = cause or ("success" if stable else "transport_instability")
+    return result

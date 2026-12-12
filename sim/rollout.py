@@ -21,7 +21,7 @@ from sim.policy import (
     neutral,
     observe,
 )
-from sim.registration import Guidance
+from sim.registration import RESIDUALS, Guidance
 from sim.scoring import ScoredContactCell, paired_transport
 from sim.single import analytic_action, finalize, make_policy, verify_records
 
@@ -123,7 +123,7 @@ def verify_actions(records, mode, actor, exploration, freeze, forecast):
             previous = action
 
 
-def single_training(job, seed, actor):
+def single_training(job, seed, actor, *, randomized=False):
     """The placement-level baseline learns on its original undisturbed jobs."""
     rng = np.random.default_rng(seed)
 
@@ -132,7 +132,7 @@ def single_training(job, seed, actor):
             return rng.uniform(-1.0, 1.0, 3)
         return actor.act(obs, analytic_action(obs), rng)
 
-    cell = PackageCell(job)
+    cell = Station(job, False) if randomized else PackageCell(job)
     records = []
     try:
         _, stop, end = place_until_empty(cell.sensor_port(), make_policy(select, records))
@@ -144,13 +144,16 @@ def single_training(job, seed, actor):
         cell.close()
 
 
-def rollout(case, method, actor=None, *, exploration=None, forecast=None, upper=None, review=False):
+def rollout(case, method, actor=None, *, exploration=None, forecast=None, upper=None,
+            review=False, transport=False):
     """Training returns sensor records. Only evaluation requests physical scores."""
     mode, _, option = method.partition("_")
     if method == "fixed_split":
         mode, option = method, ""
     training = exploration is not None
-    learn_alignment = training and option == "learned"
+    learn_alignment = training and option in ("learned", *RESIDUALS)
+    if training and (review or transport):
+        raise ValueError("Post-task physical diagnostics are evaluation only")
     # Exploration for the upper policy must not also perturb the frozen M2 servo.
     servo_seed = None if learn_alignment else exploration
     rng = None if servo_seed is None else np.random.default_rng(servo_seed)
@@ -162,7 +165,7 @@ def rollout(case, method, actor=None, *, exploration=None, forecast=None, upper=
             from supplementary.contact import ContactPlacement
 
             policy = partial(ContactPlacement, mode=mode)
-        elif mode == "single":
+        elif mode in ("single", "matched"):
             policy = make_policy(lambda obs: actor.act(obs, analytic_action(obs)), records)
         elif mode in MODES and (actor is not None or rng is not None):
             policy = partial(
@@ -195,15 +198,15 @@ def rollout(case, method, actor=None, *, exploration=None, forecast=None, upper=
                 from supplementary.review import support_snapshot
 
                 cell.review = support_snapshot
-            robot = paired_transport(cell, control)
+            robot = paired_transport(cell, control, transport=transport)
             result = dict(robot=robot, release=cell.release_scores, geometry=cell.withdrawal)
         if mode in MODES:
             verify_actions(records, mode, actor, servo_seed, freeze, forecast)
         if guide:
             guide.verify(guide.calls, exploration)
-            if training:
-                result["calls"] = guide.calls
-            else:
+            result["calls"] = guide.calls
+            if not training:
+                robot["rechecks"] = guide.rechecks
                 for event, call in zip(robot["events"], guide.calls):
                     if event["command_xy_m"][1] != call["target"]:
                         raise ValueError("Issued target changed")

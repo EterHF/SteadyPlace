@@ -3,10 +3,10 @@
 import unittest
 from collections import Counter
 
-from sim.evaluate import MAIN, comparisons, paired, summarize, tasks
+from sim.evaluate import FACTORIAL, MAIN, comparisons, extend_cases, paired, summarize, tasks
 from sim.scenarios import schedule
 from supplementary.contact import feedback_targets
-from supplementary.review import reversals
+from supplementary.review import order_results, reversals
 
 
 class ExperimentTests(unittest.TestCase):
@@ -40,6 +40,35 @@ class ExperimentTests(unittest.TestCase):
         ]
         self.assertEqual(len(keys), 5280)
         self.assertEqual(len(set(keys)), len(keys))
+
+    def test_extensions_keep_all_orders_and_do_not_repeat_deterministic_rules(self):
+        self.assertEqual(set(FACTORIAL), {b + s for b in ("single", "m2")
+                                         for s in ("", "_center", "_anchor", "_both")})
+        for suite, expected in (("ablation", 2016), ("factorial", 2304), ("vision", 1536), ("height", 1600),
+                                ("timing", 4800), ("transport", 864), ("matched", 1152),
+                                ("stability", 1728)):
+            groups = list(comparisons(suite))
+            plan = self.plan.copy()
+            extend_cases(plan, groups)
+            keys = [(c["profile"], c["job"]["key"], name, s)
+                    for seed in (0, 419, 793, 1259)
+                    for _, c, name, s, *_ in tasks(plan, groups, seed, {}, None, False, False)]
+            self.assertEqual(len(keys), expected, suite)
+            self.assertEqual(len(set(keys)), len(keys))
+
+    def test_mixed_orders_use_the_same_seed_and_disturbance(self):
+        rows = []
+        for case in self.plan["fresh"]:
+            job = case["job"]
+            rows.append(dict(split="fresh", method="m2_both", case=job["key"], pair=job["pair"],
+                             profile=case["profile"], seed=419, six=int(job["key"].endswith("_drawn"))))
+        results = list(order_results(rows, self.plan["fresh"]))
+        self.assertEqual(Counter(r["kinds"] for r in results), {2: 6, 3: 7, 4: 3})
+        self.assertEqual([r["pair"] for r in results if not r["order_changed"]], ["P10"])
+        self.assertTrue(all(r["jobs_per_order"] == r["drawn_only"] == 3 for r in results))
+        rows[1]["seed"] = 793
+        with self.assertRaisesRegex(ValueError, "Missing order"):
+            list(order_results(rows, self.plan["fresh"]))
 
     def test_coverage_and_unmatched_trials(self):
         row = dict(

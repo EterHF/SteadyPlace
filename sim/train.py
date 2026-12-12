@@ -4,7 +4,7 @@ import numpy as np
 
 from sim import policy, registration, single
 from sim.rollout import rollout, single_training
-from sim.sac import SACLearner
+from sim.sac import ActorSnapshot, SACLearner
 from sim.scenarios import (
     ALIGNMENT_BATCH,
     FEEDBACK_BATCH,
@@ -15,10 +15,10 @@ from sim.scenarios import (
 
 def collect(task):
     case, method, seed, actor, forecast, upper = task
-    if method == "single":
-        return single_training(case, seed, actor)
+    if method in ("single", "matched"):
+        return single_training(case, seed, actor, randomized=method == "matched")
     episode = rollout(case, method, actor, exploration=seed, forecast=forecast, upper=upper)
-    if method == "m2_learned":
+    if method in ("m2_learned", "m2_residual", "m2_risk"):
         return registration.transitions(**episode)
     return episode
 
@@ -35,11 +35,14 @@ def samples(episodes, mode, *, warmup=False):
         )
 
 
-def train(pool, plan, methods, seed, config, smoke=False):
-    """One CPU learner per method. The order of map results fixes replay insertion order."""
+def train(pool, plan, methods, seed, config, smoke=False, weights=None):
+    """Optionally reuse frozen single/M2 actors. Collect new policies in a fixed order."""
     actors = {}
     forecast = None
     bases = {name.split("_")[0] for name in methods}
+    if weights is not None:
+        for name in sorted(bases.intersection(("single", "m2"))):
+            actors[name] = ActorSnapshot.load(weights / f"{name}-{seed}.npz")
     stream = exploration_stream(seed, len(plan["single"]))
     upper_stream = np.random.default_rng([711724, seed]).integers(1, 2**60, len(plan["alignment"])).tolist()
 
@@ -56,7 +59,7 @@ def train(pool, plan, methods, seed, config, smoke=False):
             flush=True,
         )
 
-    if "single" in bases:
+    if "single" in bases and "single" not in actors:
         learner = SACLearner(single.OBS_DIM, seed=seed, prior=single.analytic_action, capacity=8192)
         waves = 1 if smoke else config["single_waves"]
         size = 2 if smoke else SINGLE_BATCH
@@ -70,7 +73,21 @@ def train(pool, plan, methods, seed, config, smoke=False):
             report("single", i + 1, waves, learner)
         actors["single"] = learner.snapshot()
 
-    modes = [m for m in policy.MODES if m in bases]
+    if "matched" in bases:
+        # Same randomized jobs, warmup, gradient steps and batches as M2.
+        learner = SACLearner(single.OBS_DIM, seed=seed, prior=single.analytic_action,
+                             capacity=32768, initial_alpha=0.03)
+        waves = 2 if smoke else config["feedback_waves"]
+        for i in range(1, waves):
+            size = 2 if smoke else FEEDBACK_BATCH * (2 if i == 1 else 1)
+            episodes = batch("train", "matched", 0 if i == 1 else i * FEEDBACK_BATCH,
+                             size, None if i == 1 else learner.snapshot())
+            learner.add(row for ep in episodes for row in ep)
+            learner.update(2 if smoke else config["feedback_updates"] * (2 if i == 1 else 1), 128)
+            report("matched", i + 1, waves, learner)
+        actors["matched"] = learner.snapshot()
+
+    modes = [m for m in policy.MODES if m in bases and m not in actors]
     if modes:
         warm = batch("train", "m3", 0, 2 if smoke else 2 * FEEDBACK_BATCH)
         if "m4" in modes:
@@ -105,12 +122,16 @@ def train(pool, plan, methods, seed, config, smoke=False):
                 report(mode, i + 1, waves, learner)
             actors[mode] = learner.snapshot()
 
-    if "m2_learned" in methods:
+    for name in ("m2_learned", "m2_residual", "m2_risk"):
+        if name not in methods:
+            continue
+        bounded = name != "m2_learned"
         learner = SACLearner(
-            registration.OBS,
+            registration.BALANCE_OBS if bounded else registration.OBS,
             seed=seed,
             action_dim=1,
-            prior=registration.prior,
+            prior=registration.zero_residual if bounded else registration.prior,
+            expectile=0.25 if name == "m2_risk" else 0.50,
             capacity=2048,
             gamma=0.97,
             initial_alpha=0.03,
@@ -119,9 +140,9 @@ def train(pool, plan, methods, seed, config, smoke=False):
         size = 2 if smoke else ALIGNMENT_BATCH
         for i in range(waves):
             upper = learner.snapshot() if i >= 2 else None
-            episodes = batch("alignment", "m2_learned", i * size, size, actors["m2"], upper=upper)
+            episodes = batch("alignment", name, i * size, size, actors["m2"], upper=upper)
             learner.add(row for ep in episodes for row in ep)
             learner.update(2 if smoke else 64, 64)
-            report("m2_learned", i + 1, waves, learner)
-        actors["m2_learned"] = learner.snapshot()
+            report(name, i + 1, waves, learner)
+        actors[name] = learner.snapshot()
     return actors, forecast

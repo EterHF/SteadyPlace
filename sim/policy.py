@@ -255,10 +255,12 @@ class FeedbackPlacement(PackageCentering):
         self.base, _ = footprint(port.vision, port.now, source=source)
         support = port.vision.surface(port.now)
         self.cache = None
-        if support is not None:
+        if support is not None and 0 <= port.now - support.stamp <= 0.40:
             rim, _ = footprint(port.vision, port.now, support=support)
             if rim is not None:
-                self.cache = (port.now, support.center.copy(), rim)
+                # Preserve the original M3/M4 cache window. M2 planning uses exposure age.
+                stamp = support.stamp if self.mode == "m2" else port.now
+                self.cache = (stamp, support.center.copy(), rim)
         return super().pickup_geometry(source)
 
     def alignment(self, vision, support, now, grip, available):
@@ -268,8 +270,9 @@ class FeedbackPlacement(PackageCentering):
         rim, _ = footprint(vision, now, support=support)
         if rim is None and self.cache is not None:
             stamp, center, old = self.cache
-            if now - stamp <= 5.0 and np.linalg.norm(center - support.center) < 0.009:
+            if 0 <= now - stamp <= 5.0 and np.linalg.norm(center - support.center) < 0.009:
                 rim = old
+        self.rim = rim
         self.edges = (self.base, rim) if self.base is not None and rim is not None else None
         return result
 

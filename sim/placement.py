@@ -103,8 +103,43 @@ class BlindStop(Exception):
 
 
 class PackageCentering:
+    active_view = False
+
     def __init__(self, port):
         self.port = port
+        self.rechecks = 0
+
+    def inspect_feeder(self):
+        p = self.port
+        for attempt in range(4 if self.active_view else 1):
+            if attempt:
+                self.rechecks += 1
+                p.move("observe", INSPECT, 0.10)
+            status, source = p.vision.feeder(p.now)
+            if status == "empty":
+                raise EndJob
+            surface = p.vision.surface(p.now)
+            if status == "loaded" and surface is not None:
+                return source, surface
+        raise BlindStop("support_unobservable" if status == "loaded" else "feeder_unobservable")
+
+    def inspect_support(self, surface, above):
+        p = self.port
+        seen = p.vision.surface(p.now, surface, exclude_gripper=True)
+        if seen is not None:
+            return seen
+        if not self.active_view or 0 <= p.now - surface.stamp <= LocalTrayMotion.max_age_s:
+            return surface
+        # Move away from the camera at travel height, then return before descending.
+        self.rechecks += 1
+        peek = above + [-0.065, 0, 0]
+        for target, duration in ((peek, 0.34), (peek, 0.18), (above, 0.30)):
+            p.move("follow", target, duration, follow=True, grip=HOLD, payload=0.085)
+            updated = p.vision.surface(p.now, surface, exclude_gripper=True)
+            if updated is not None:
+                surface = updated
+        # alignment() still rejects stale estimates, including failed retries.
+        return surface
 
     def pickup_geometry(self, source):
         half = 0.5 * (float(source[2]) - TABLE_Z)
@@ -121,14 +156,7 @@ class PackageCentering:
     def pickup_and_place(self):
         p = self.port
         vision = p.vision
-        status, source = vision.feeder(p.now)
-        surface = vision.surface(p.now)
-        if status == "empty":
-            raise EndJob
-        if status != "loaded":
-            raise BlindStop("feeder_unobservable")
-        if surface is None:
-            raise BlindStop("support_unobservable")
+        source, surface = self.inspect_feeder()
         if not TABLE_Z - 0.01 <= surface.center[2] <= 0.59:
             raise BlindStop("outside_workspace")
         source, half_height = self.pickup_geometry(source)
@@ -146,9 +174,8 @@ class PackageCentering:
         if unobstructed is not None:
             surface = unobstructed
         p.move("follow", above, 1.08, follow=True, grip=HOLD, payload=0.085, yaw=yaw)
+        support = self.inspect_support(surface, above)
         now = p.now
-        seen = vision.surface(now, surface, exclude_gripper=True)
-        support = seen if seen is not None else surface
         grip, available = vision.grip_offset(now, since, p.wrist_rotation)
         xy = self.alignment(vision, support, now, grip, available)
         place = np.r_[TRAY_XY + xy, support.center[2] + half_height - 0.0007 - grip[2]]

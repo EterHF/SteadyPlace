@@ -1,4 +1,4 @@
-"""Train and compare visual stacking policies on paired four-package jobs."""
+"""Train and compare visual stacking policies on paired jobs."""
 
 import argparse
 import json
@@ -18,7 +18,8 @@ def arguments():
     )
     parser.add_argument(
         "--suite",
-        choices=("main", "ablation", "contact", "mechanics", "robustness", "review", "all"),
+        choices=("main", "ablation", "contact", "mechanics", "robustness", "review", "all",
+                 "factorial", "matched", "stability", "vision", "height", "transport", "timing"),
         default="main",
         help="paired experiment, default: main",
     )
@@ -30,6 +31,7 @@ def arguments():
     parser.add_argument("--workers", type=int, help="parallel rendering processes (default in config.json)")
     parser.add_argument("--devices", nargs="+", type=int, help="physical EGL device numbers, e.g. 0 1")
     parser.add_argument("--seeds", type=int, nargs="+", help="positive, distinct training seeds")
+    parser.add_argument("--weights", type=Path, help="reuse single/M2 actors from a completed run")
     parser.add_argument(
         "--output", type=Path, help="new or empty output directory (default: runs/<suite>/<timestamp>)"
     )
@@ -91,9 +93,11 @@ def main():
         RULES,
         comparisons,
         evaluate,
+        extend_cases,
         paired,
         summarize,
         tasks,
+        transport_rows,
         write_csv,
     )
     from sim.scenarios import schedule
@@ -102,9 +106,15 @@ def main():
     groups = list(comparisons(args.suite))
     methods = {method for _, names, _ in groups for method in names}
     plan = schedule()
+    extend_cases(plan, groups)
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
     settings = dict(**cfg, suite=args.suite, smoke=args.smoke, renderer=os.environ["MUJOCO_GL"])
+    if args.weights:
+        from hashlib import sha256
+
+        settings["frozen"] = {p.name: sha256(p.read_bytes()).hexdigest()
+                              for p in args.weights.glob("*.npz") if p.name.startswith(("m2-", "single-"))}
     (out / "config.json").write_text(json.dumps(settings, indent=2) + "\n")
     print(f"Output: {out}", flush=True)
     if args.smoke:
@@ -128,7 +138,7 @@ def main():
                 import torch
 
                 torch.set_num_threads(1)
-                actors, forecast = train(pool, plan, methods, seed, cfg, args.smoke)
+                actors, forecast = train(pool, plan, methods, seed, cfg, args.smoke, args.weights)
                 for name, actor in actors.items():
                     actor.save(out / f"{name}-{seed}.npz")
             jobs = list(tasks(plan, groups, seed, actors, forecast, args.smoke, review))
@@ -137,7 +147,16 @@ def main():
                 rows.append(row)
                 if i % 32 == 0 or i == len(jobs):
                     print(f"  {i}/{len(jobs)}", flush=True)
-            write_csv(out / "trials.csv", rows)
+            write_csv(out / "transport.csv", transport_rows(rows))
+            write_csv(out / "trials.csv", ({k: v for k, v in r.items() if k != "transport"} for r in rows))
+    if args.suite == "transport":
+        from supplementary.effects import transport_summary
+
+        write_csv(out / "transport_summary.csv", transport_summary(rows))
+    if not args.smoke:
+        from supplementary.review import order_results
+
+        write_csv(out / "orders.csv", order_results(rows, plan["fresh"]))
     summary = list(summarize(rows))
     write_csv(out / "summary.csv", summary)
     write_csv(out / "paired.csv", paired(rows))

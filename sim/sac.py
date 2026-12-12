@@ -115,6 +115,7 @@ class SACLearner:
         tau=0.005,
         initial_alpha=0.10,
         action_dim=ACTION_DIM,
+        expectile=0.5,
     ):
         import torch
         from torch import nn
@@ -128,6 +129,7 @@ class SACLearner:
             or not 0.0 <= gamma <= 1.0
             or not 0.0 < tau <= 1.0
             or initial_alpha <= 0.0
+            or not 0.0 < expectile < 1.0
         ):
             raise ValueError("Invalid SAC configuration")
         self.action_dim = action_dim
@@ -141,7 +143,9 @@ class SACLearner:
             gamma=float(gamma),
             tau=float(tau),
             initial_alpha=float(initial_alpha),
+            expectile=float(expectile),
         )
+        self.expectile = expectile
         self.torch, self.prior = torch, prior
         self.obs_dim, self.capacity = obs_dim, capacity
         self.gamma, self.tau = gamma, tau
@@ -244,6 +248,13 @@ class SACLearner:
         )
         return z.tanh(), log_prob
 
+    def critic_error(self, error):
+        # error = prediction - target. A lower expectile penalizes overestimation.
+        if self.expectile == 0.5:
+            return error.square().mean()
+        weight = self.torch.where(error > 0, 1.0 - self.expectile, self.expectile)
+        return (2.0 * weight * error.square()).mean()
+
     def _step(self, batch_size):
         torch = self.torch
         indices = self.sample_rng.integers(self.replay_size, size=batch_size)
@@ -258,7 +269,7 @@ class SACLearner:
 
         x = torch.cat((obs, action), dim=1)
         q1, q2 = (critic(x) for critic in self.critics)
-        critic_loss = 0.5 * ((q1 - target).square().mean() + (q2 - target).square().mean())
+        critic_loss = 0.5 * (self.critic_error(q1 - target) + self.critic_error(q2 - target))
         self.critic_optimizer.zero_grad(set_to_none=True)
         critic_loss.backward()
         self.critic_optimizer.step()
