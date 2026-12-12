@@ -72,6 +72,7 @@ secrets.*
 *.db
 *.tfevents.*
 /results/*
+!/results/README.md
 !/results/benchmark.csv
 !/results/orders.csv
 !/results/paired.csv
